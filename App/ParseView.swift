@@ -88,7 +88,7 @@ struct ParseView: View {
                         .font(.headline).foregroundStyle(.white)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(Capsule().fill(Color.orange))
+                .background(Capsule().fill(LinearGradient(colors: [Color.orange, Color(red: 1.0, green: 0.40, blue: 0.10)], startPoint: .top, endPoint: .bottom)))
             }.buttonStyle(.plain).disabled(busy)
             Text(status).font(.footnote).foregroundStyle(.secondary)
             if showProgress {
@@ -100,6 +100,7 @@ struct ParseView: View {
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+        .shadow(color: Color.black.opacity(0.05), radius: 9, y: 3)   // v159 卡片离地半寸
     }
     // 中部: 最近投喂续投横滑条, 点海报 → 切场页 + 推该剧详情(补投缺集/连播)
     private var recentStrip: some View {
@@ -132,43 +133,18 @@ struct ParseView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+        .shadow(color: Color.black.opacity(0.05), radius: 9, y: 3)   // v159 卡片离地半寸
     }
     // 底部: 引擎·用量收成紧凑卡
-    private var engineCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button { showSettings = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "gearshape").foregroundStyle(.secondary)
-                    Text("当前引擎：").foregroundStyle(.secondary)
-                    Text(engine.label).foregroundStyle(.orange).fontWeight(.medium)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                }
-            }.buttonStyle(.plain)
-            Divider().opacity(0.5)
-            if engine.isIfphp {
-                Text("今日 \(quota.day)/\(CallStats.limits.day) · 本月 \(quota.month)/\(CallStats.limits.month)")
-                    .font(.footnote).foregroundStyle(.secondary)
-            } else {
-                Text("免费无配额，单条约 5~25 秒，仅支持抖音")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {   // v1.10.159 净俗: 引擎卡退场, 大标题退休
                     heroCard
                     if !recentDramas.isEmpty { recentStrip }
-                    engineCard
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 16)
                 .padding(.bottom, 110)
             }
             .background(Color(.systemGroupedBackground))
@@ -181,14 +157,7 @@ struct ParseView: View {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                 }
             }
-            .navigationTitle("视频解析")
-            .overlay(alignment: .bottom) {
-                Text("DouyinBox v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") · build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary.opacity(0.55))
-                    .padding(.bottom, 34)
-                    .allowsHitTesting(false)
-            }
+            .navigationTitle("")   // v159 大字退休: 拾图标自述页名, hero 顶到头
             .sheet(item: $result) { res in
                 QualitySheet(result: res,
                              target: Binding(get: { saveTarget },

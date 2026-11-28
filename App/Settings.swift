@@ -29,6 +29,14 @@ struct SettingsView: View {
                     .labelsHidden()
                     Text("合集列表始终免费（公开接口）；批量原画仅 API 引擎支持。")
                         .font(.caption).foregroundStyle(.secondary)
+                    // v1.10.159 拾页引擎卡迁居于此: 配额账本随引擎现身
+                    if engine.isIfphp {
+                        Text("用量：今日 \(Quota.current().day)/\(CallStats.limits.day) · 本月 \(Quota.current().month)/\(CallStats.limits.month)")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        Text("当前引擎免费无配额，单条约 5~25 秒，仅支持抖音")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 if let dbg = UserDefaults.standard.string(forKey: "boxIslandDiag") {
                     Section("岛诊断") {
@@ -160,6 +168,11 @@ struct SettingsView: View {
                     Button("保存 多平台 Key") { KeyStore.set(svInput, for: .svparse) }
                     Text("当前：\(engine.label)")
                         .font(.footnote).foregroundStyle(.secondary)
+                }
+                // v1.10.159 版本号从拾页脚缝迁来, 主屏从此干净
+                Section("关于") {
+                    LabeledContent("百宝箱", value: "v\(Bundle.main.infoDictionary?[\"CFBundleShortVersionString\"] as? String ?? \"?\") · build \(Bundle.main.infoDictionary?[\"CFBundleVersion\"] as? String ?? \"?\")")
+                        .font(.footnote)
                 }
             }
             .navigationTitle("设置")
