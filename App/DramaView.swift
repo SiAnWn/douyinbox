@@ -101,19 +101,27 @@ struct DramaEpisodes: View {
                 ContentUnavailableView("没有视频", systemImage: "film", description: Text("该文件夹为空"))
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        heroHead
+                    VStack(alignment: .leading, spacing: 0) {
+                        heroBand
                         infoBlock
+                            .padding(.top, 14)
                         epBlock
+                            .padding(.top, 18)
                         relatedBlock
+                            .padding(.top, 18)
                     }
                 }
+                // v1.10.162 出血双保险(在线详情 v78 同款): 清顶垫 + 通顶吃到状态栏下
+                .contentMargins(.top, 0, for: .automatic)
+                .ignoresSafeArea(.container, edges: .top)
                 // v1.10.155 血统: 悬浮玻璃 TabBar 底垫
                 .contentMargins(.bottom, 96, for: .scrollContent)
             }
         }
-        .navigationTitle("")   // v161 剧名进头图, bar 从此不占字
+        .navigationTitle("")   // v162 剧名进头图, bar 从此不占字
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)   // v162 透明栏让位氛围图
+        .toolbarColorScheme(.dark, for: .navigationBar)    // 返回箭头染白, 深色帽檐吃得住
         .onAppear { load() }
         .refreshable { load() }
         .toolbar(.hidden, for: .tabBar)
@@ -123,56 +131,77 @@ struct DramaEpisodes: View {
         }
     }
 
-    // ---- v1.10.161 头图: 虚化封面(v48 终版配方)+整海报+剧名+集数/已看/GB ----
-    private var heroHead: some View {
-        let seen = (watchedDone + watchedPart > 0)
-            ? "已看 \(watchedDone) 集" + (watchedPart > 0 ? " · 在看 \(watchedPart)" : "") : ""
-        return ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(LinearGradient(colors: [Color(white: 0.20), Color(white: 0.08)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-            Color.clear
-                .frame(height: 232)
-                .overlay {
-                    Group { if let c = coverURL { Thumb(url: c) } else { Color(white: 0.16) } }
-                        .scaledToFill()
-                        .blur(radius: 40)
-                }
-                .clipped()
-                .overlay(Color.black.opacity(0.38))
-                .overlay(LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.35)],
-                                        startPoint: .top, endPoint: .bottom))
-            HStack(alignment: .bottom, spacing: 12) {
+    // ---- v1.10.162 氛围头(在线详情 v75/78 全套血统): 通顶出血 + 深色帽檐 + 腰部化进页面白 ----
+    private var heroBand: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack {
                 Color.clear
-                    .frame(width: 92, height: 128)
-                    .overlay { Group { if let c = coverURL { Thumb(url: c) } else { Color(white: 0.16) } }.scaledToFill() }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 300)
+                    .overlay { Group { if let c = coverURL { Thumb(url: c) } else { Color.gray.opacity(0.25) } } }
+                    .blur(radius: 30).saturation(1.1).brightness(-0.18).contrast(1.06)
                     .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(.white.opacity(0.22), lineWidth: 0.6))
-                    .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(series.name).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
-                        .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                    HStack(spacing: 8) {
-                        Text("全 \(eps.count) 集").font(.caption).foregroundStyle(.white.opacity(0.92))
-                        if !seen.isEmpty {
-                            Text(seen).font(.caption).foregroundStyle(.white.opacity(0.92))
-                        }
-                        if sizeGB > 0.05 {
-                            Text(String(format: "%.1f GB", sizeGB)).font(.caption).foregroundStyle(.white.opacity(0.92))
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // 深色帽檐: 状态栏+导航区稳稳压黑, 白字白箭头吃得住
+                LinearGradient(gradient: Gradient(stops: [
+                    .init(color: Color.black.opacity(0.68), location: 0.0),
+                    .init(color: Color.black.opacity(0.28), location: 0.20),
+                    .init(color: Color.clear, location: 0.38),
+                ]), startPoint: .top, endPoint: .bottom)
+                // 深色腰段 + 尾部一路化进页面白(柔和过渡不当广告贴)
+                LinearGradient(gradient: Gradient(stops: [
+                    .init(color: Color.clear, location: 0.22),
+                    .init(color: Color.black.opacity(0.45), location: 0.55),
+                    .init(color: Color.black.opacity(0.12), location: 0.70),
+                    .init(color: Color(UIColor.systemBackground), location: 1.0),
+                ]), startPoint: .top, endPoint: .bottom)
             }
-            .padding(14)
+            .frame(height: 300)
+            .clipped()
+            // 海报+标题组上提 80 横跨渐变带: 上半坐灰雾下半坐白, 黑字不悬空
+            HStack(alignment: .top, spacing: 14) {
+                Color.clear
+                    .frame(width: 116, height: 155)
+                    .overlay { Group { if let c = coverURL { Thumb(url: c) } else { Color.gray.opacity(0.3) } } }
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(alignment: .bottomTrailing) {
+                        Text("全\(eps.count)集")
+                            .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 3)
+                            .background(Capsule().fill(Color.black.opacity(0.55)))
+                            .padding(6)
+                    }
+                    .shadow(color: .black.opacity(0.35), radius: 16, y: 10)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("本地仓库")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(Color.orange))
+                    Text(series.name)
+                        .font(.system(size: 22, weight: .heavy))
+                        .foregroundStyle(.primary)
+                        .lineLimit(2)
+                    Text(heroMetaLine)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                .padding(.top, 26)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 155, alignment: .top)
+            .padding(.top, -80)
         }
-        .frame(height: 232)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(.horizontal, 14)
-        .padding(.top, 6)
+    }
+    private var heroMetaLine: String {
+        var out = "全 \(eps.count) 集"
+        if watchedDone + watchedPart > 0 {
+            out += " · 已看 \(watchedDone) 集" + (watchedPart > 0 ? "（在看 \(watchedPart)）" : "")
+        }
+        if sizeGB > 0.05 { out += " · " + String(format: "%.1f GB", sizeGB) }
+        return out
     }
 
     // ---- 标签胶囊 + 评分 + 简介折叠 ----
