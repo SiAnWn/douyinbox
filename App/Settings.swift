@@ -31,7 +31,7 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                     // v1.10.159 拾页引擎卡迁居于此: 配额账本随引擎现身
                     if engine.isIfphp {
-                        Text("用量：今日 \(Quota.current().day)/\(CallStats.limits.day) · 本月 \(Quota.current().month)/\(CallStats.limits.month)")
+                        Text("用量：今日 \(CallStats.current().day)/\(CallStats.limits.day) · 本月 \(CallStats.current().month)/\(CallStats.limits.month)")
                             .font(.footnote).foregroundStyle(.secondary)
                     } else {
                         Text("当前引擎免费无配额，单条约 5~25 秒，仅支持抖音")
