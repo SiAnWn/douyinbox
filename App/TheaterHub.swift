@@ -10,6 +10,7 @@ struct HgWant: Hashable {
     let sid: String
     let title: String
     var eps: [Int] = []        // v1.10.36 选集直发: 只下这些集(空=整剧)
+    var zid: String = ""            // v1.10.158 zoom 转场源卡指纹(空=默认动画)
 }
 
 // 演员导航两式: 榜上已有 uid 直落 / 简介页只有名字先查人气榜补 uid
@@ -79,6 +80,7 @@ final class TheaterNav: ObservableObject {
     }
 
     var bind: Binding<NavigationPath>?
+    var zoomNS = NamespaceID()      // v1.10.158 海报飞入共享namespace(栈根 @Namespace 注入)
 
     private func push(_ r: Route, _ tag: String) {
         HGTrail.note("hg nav push " + (tag.isEmpty ? "?" : tag) + " depth=" + String(bind?.wrappedValue.count ?? -1))
@@ -238,7 +240,7 @@ struct HRail: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 10) {
                     ForEach(Array(items.enumerated()), id: \.offset) { i, c in
-                        Button { nav.go(HgWant(sid: c.sid, title: c.title), "rail " + c.sid) } label: {
+                        Button { nav.go(HgWant(sid: c.sid, title: c.title, zid: "rail" + c.sid), "rail " + c.sid) } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 Poster2(url: hgCoverUrl(sid: c.sid, c.cover))
                                     .overlay(alignment: .topLeading) {
@@ -264,6 +266,7 @@ struct HRail: View {
                             .frame(width: 104)
                         }
                         .buttonStyle(.plain)
+                        .hgZoomSrc("rail" + c.sid)
                     }
                 }
                 .padding(.horizontal, 14)
@@ -909,6 +912,7 @@ struct TheaterHomeView: View {
     @StateObject private var rails = RailVM()
     @StateObject private var nav = TheaterNav.shared
     @State private var path = NavigationPath()
+    @Namespace private var hgZoom  // v158 场页 zoom 之源(绑定到 nav.zoomNS)
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -934,7 +938,7 @@ struct TheaterHomeView: View {
             .theaterRoutes(disc, rails)
         }
         .environmentObject(nav)
-        .onAppear { nav.bind = $path }
+        .onAppear { nav.bind = $path; nav.zoomNS = hgZoom }
         .theaterRoutes(disc, rails)
     }
 }
@@ -946,13 +950,32 @@ extension View {
     func theaterRoutes(_ disc: DiscoverVM, _ rails: RailVM) -> some View {
         navigationDestination(for: TheaterNav.Route.self) { r in
             switch r {
-            case .want(let w): TheaterDetailView(want: w)
+            case .want(let w): HgZoomHost(zid: w.zid) { TheaterDetailView(want: w) }
             case .actorGo(let a): ActorPage(uid: a.uid, name: a.name)
             case .actor(let a): ActorResolveView(name: a.name)
             case .search: TheaterSearchTab(vm: disc, rails: rails)
             case .shelf: StashHubView()   // v1.10.104 藏全面入驻书架: 影|剧|音|★|私 五段(画段让位 QuickPic)
             }
         }
+    }
+}
+
+// v1.10.158 海报 zoom 转场两点式(Apple 官方技法): 源=场页七卡 .hgZoomSrc, 目的=HgZoomHost 包详情 .hgZoomTo。
+// 版本/条件不满足原样直通不碍导航; zid 空(搜索/书架/recent 来路)=系统默认动画。
+private struct HgZoomHost<Content: View>: View {
+    let zid: String
+    @ViewBuilder var content: () -> Content
+    var body: some View { content().hgZoomTo(zid) }
+}
+
+extension View {
+    @ViewBuilder func hgZoomSrc(_ id: String) -> some View {
+        if !id.isEmpty { self.matchedTransitionSource(id: id, in: TheaterNav.shared.zoomNS) } else { self }
+    }
+    @ViewBuilder func hgZoomTo(_ zid: String) -> some View {
+        if #available(iOS 18.0, *), !zid.isEmpty {
+            self.navigationTransition(.zoom(sourceID: zid, in: TheaterNav.shared.zoomNS))
+        } else { self }
     }
 }
 
@@ -1024,7 +1047,7 @@ private struct TopRankCardBig: View {
     let rank: Int
     let card: HRail.CardLike
     var body: some View {
-        Button { nav.go(HgWant(sid: card.sid, title: card.title), "top " + card.sid) } label: {
+        Button { nav.go(HgWant(sid: card.sid, title: card.title, zid: "top" + card.sid), "top " + card.sid) } label: {
             ZStack(alignment: .bottom) {
                 // v1.10.58 三卡等高修法(用户"TOP3和TOP1/2高度不对"): 各封面原始比例
                 // 不同会各自顶高度, 先垫 0.6 透明底座定形(v.9.50 铁律), 封面
@@ -1053,6 +1076,7 @@ private struct TopRankCardBig: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
+        .hgZoomSrc("top" + card.sid)
     }
 }
 
@@ -1063,7 +1087,7 @@ private struct CompactRankRow: View {
     let rank: Int
     let card: HRail.CardLike
     var body: some View {
-        Button { nav.go(HgWant(sid: card.sid, title: card.title), "top " + card.sid) } label: {
+        Button { nav.go(HgWant(sid: card.sid, title: card.title, zid: "top" + card.sid), "top " + card.sid) } label: {
             HStack(spacing: 10) {
                 Color.clear.frame(width: 46, height: 62)
                     .overlay {
@@ -1094,6 +1118,7 @@ private struct CompactRankRow: View {
             }
         }
         .buttonStyle(.plain)
+        .hgZoomSrc("top" + card.sid)
     }
 }
 private struct TheaterSearchTab: View {
@@ -1257,7 +1282,7 @@ private struct Grid2Cards: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
                   spacing: 14) {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, s in
-                Button { nav.go(HgWant(sid: s.id, title: s.title), "grid " + s.id) } label: {
+                Button { nav.go(HgWant(sid: s.id, title: s.title, zid: "grid" + s.id), "grid " + s.id) } label: {
                     // v1.10.73 用户钦定: 剧名搬出封面, 图是图字是字; 黑渐隐卸装, 列距 8→10
                     VStack(alignment: .leading, spacing: 5) {
                         Color.clear.aspectRatio(0.7, contentMode: .fit)
@@ -1286,6 +1311,7 @@ private struct Grid2Cards: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .hgZoomSrc("grid" + s.id)
                 .onAppear { nearEnd(i) }
             }
         }
@@ -1318,7 +1344,7 @@ struct Grid2Lite: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
                   spacing: 14) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, c in
-                Button { nav.go(HgWant(sid: c.sid, title: c.title), "lite " + c.sid) } label: {
+                Button { nav.go(HgWant(sid: c.sid, title: c.title, zid: "lite" + c.sid), "lite " + c.sid) } label: {
                     // v1.10.73 剧名搬家同款式(与 Grid2Cards 一个语言)
                     VStack(alignment: .leading, spacing: 5) {
                         Color.clear.aspectRatio(0.7, contentMode: .fit)
@@ -1346,6 +1372,7 @@ struct Grid2Lite: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .hgZoomSrc("lite" + c.sid)
                 .onAppear { nearEnd(i) }
             }
         }
@@ -1446,7 +1473,7 @@ private struct HeroCarousel: View {
         // 标题/分类集数/简介两行/立即观看橙钮, 一眼看懂推的是什么
         TabView(selection: $idx) {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, s in
-                Button { nav.go(HgWant(sid: s.id, title: s.title), "hero " + s.id) } label: {
+                Button { nav.go(HgWant(sid: s.id, title: s.title, zid: "hero" + s.id), "hero " + s.id) } label: {
                     ZStack {
                         // 圆角底垫(v1.10.49 升级到 20 continuous 苹果标准圆)
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -1520,6 +1547,7 @@ private struct HeroCarousel: View {
                  }
                  .buttonStyle(.plain)
                  .tag(i)
+                 .hgZoomSrc("hero" + s.id)
              }
          }
          .tabViewStyle(.page(indexDisplayMode: .never))
@@ -1748,7 +1776,7 @@ struct GridRankCards: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10),
                             GridItem(.flexible(), spacing: 10)], spacing: 14) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, it in
-                Button { nav.go(HgWant(sid: it.seriesId, title: it.title), "rankwall " + it.seriesId) } label: {
+                Button { nav.go(HgWant(sid: it.seriesId, title: it.title, zid: "rankwall" + it.seriesId), "rankwall " + it.seriesId) } label: {
                     // v1.10.73 剧名搬家 + B项间距 8→10(三列挤)
                     VStack(alignment: .leading, spacing: 5) {
                         Color.clear.aspectRatio(0.7, contentMode: .fit)
@@ -1780,6 +1808,7 @@ struct GridRankCards: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .hgZoomSrc("rankwall" + it.seriesId)
             }
         }
     }
