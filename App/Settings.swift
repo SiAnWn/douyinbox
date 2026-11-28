@@ -171,7 +171,7 @@ struct SettingsView: View {
                 }
                 // v1.10.159 版本号从拾页脚缝迁来, 主屏从此干净
                 Section("关于") {
-                    LabeledContent("百宝箱", value: "v\(Bundle.main.infoDictionary?[\"CFBundleShortVersionString\"] as? String ?? \"?\") · build \(Bundle.main.infoDictionary?[\"CFBundleVersion\"] as? String ?? \"?\")")
+                    LabeledContent("百宝箱", value: "v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") · build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")")
                         .font(.footnote)
                 }
             }
