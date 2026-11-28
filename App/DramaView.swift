@@ -2,18 +2,13 @@ import SwiftUI
 
 struct DramaView: View {
     @EnvironmentObject var app: AppState
-    @State private var search = ""
-    @State private var sort = 0   // 0 名称 1 集数
+    @State private var search = ""   // v1.10.160 排序迁墙头 chips(名称|集数|更新), 此处只管搜索
     @State private var showSubs = false
 
     private var shown: [Series] {
         var list = app.dramaSeries
         if !search.isEmpty { list = list.filter { $0.name.localizedCaseInsensitiveContains(search) } }
-        switch sort {
-        case 1: list.sort { $0.count > $1.count }
-        default: list.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        }
-        return list
+        return list   // 排序交给 ShelfGrid 墙头
     }
 
     var body: some View {
@@ -26,7 +21,7 @@ struct DramaView: View {
                 } else if shown.isEmpty {
                     ContentUnavailableView("没有匹配", systemImage: "magnifyingglass", description: Text("换个关键词"))
                 } else {
-                    ShelfGrid(source: shown) { s in DramaEpisodes(series: s) }
+                    ShelfGrid(source: shown, withHeader: true) { s in DramaEpisodes(series: s) }
                 }
             }
             .navigationTitle("短剧 · \(app.dramaSeries.count)")
@@ -36,12 +31,6 @@ struct DramaView: View {
                     Button { showSubs = true } label: {
                         Image(systemName: app.subsBadge > 0 ? "bell.badge.fill" : "bell")
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("名称") { sort = 0 }
-                        Button("集数") { sort = 1 }
-                    } label: { Image(systemName: "arrow.up.arrow.down") }
                 }
             }
             .navigationDestination(for: Series.self) { s in DramaEpisodes(series: s) }

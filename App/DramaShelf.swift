@@ -214,17 +214,127 @@ enum DramaShelf {
 // destination 由 callers 供给(短剧=DramaEpisodes / 私盒=PrivateEpisodes)
 struct ShelfGrid<Destination: View>: View {
     let source: [Series]
+    var withHeader = false         // v1.10.160 墙头开关: 短剧墙挂(续看+统计+排序), 私盒 false 原样
     let destination: (Series) -> Destination
     @State private var openPack: ShelfGroup?
     @State private var rebind: Series?
     @State private var mergeFor: Series?      // v1.10.116 手动并册对象
     @State private var bump = 0
+    @EnvironmentObject private var app: AppState
+    // v1.10.160 墙头三件套状态
+    @State private var sortMode = 0                 // 0名称 1集数 2更新序
+    @State private var sizeGB = 0.0
+    @State private var resumeHit: ResumeHit?
+    @State private var playNow: ResumeHit?
     private let cols = [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())]
+
+    struct ResumeHit: Identifiable, Equatable {
+        let id: String
+        let seriesName: String
+        let epN: Int
+        let watched: Double
+        let video: VideoItem
+        let eps: [VideoItem]
+        let idx: Int
+    }
+
+    // 后台扫描三件: 文件夹改动时间 / 集号抽取 / 续看目标 / 仓库体积
+    nonisolated private static func fdate(_ u: URL) -> Date {
+        (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date.distantPast
+    }
+    nonisolated private static func epNo(_ t: String) -> Int {
+        let rng = NSRange(t.startIndex..., in: t)
+        if let r = try? NSRegularExpression(pattern: "第\s*(\d+)\s*集"),
+           let m = r.firstMatch(in: t, options: [], range: rng),
+           let g = Range(m.range(at: 1), in: t), let n = Int(t[g]) { return n }
+        if let r = try? NSRegularExpression(pattern: "\d{1,4}"),
+           let m = r.firstMatch(in: t, options: [], range: rng),
+           let g = Range(m.range(at: 0), in: t), let n = Int(t[g]) { return n }
+        return 0
+    }
+    nonisolated private static func scanResume(_ src: [Series]) -> ResumeHit? {
+        for s in src.sorted(by: { a, b in fdate(a.url) > fdate(b.url) }) {
+            let vs = Library.videos(in: s.url, numeric: true)
+            for v in vs where ProgressStore.has(v.id) {
+                let t = ProgressStore.get(v.id)
+                if t > 2 {
+                    return ResumeHit(id: v.id, seriesName: s.name, epN: epNo(v.title), watched: t,
+                                     video: v, eps: vs, idx: vs.firstIndex(where: { $0.id == v.id }) ?? 0)
+                }
+            }
+        }
+        return nil
+    }
+    nonisolated private static func scanSize(_ src: [Series]) -> Double {
+        var total: Int64 = 0
+        let fm = FileManager.default
+        for s in src {
+            guard let en = fm.enumerator(at: s.url, includingPropertiesForKeys: [.fileSizeKey]) else { continue }
+            for case let u as URL in en {
+                total += Int64((try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+            }
+        }
+        return Double(total) / 1_073_741_824.0
+    }
+    private func gmax(_ g: ShelfGroup) -> Date { g.vols.map { Self.fdate($0.url) }.max() ?? Date.distantPast }
+    private func reorder(_ gs: [ShelfGroup]) -> [ShelfGroup] {
+        switch sortMode {
+        case 1:  return gs.sorted { $0.epTotal > $1.epTotal }
+        case 2:  return gs.sorted { gmax($0) > gmax($1) }
+        default: return gs                          // 组内原生名称序(group 已排)
+        }
+    }
+    private var epSum: Int { source.reduce(0) { $0 + $1.count } }
+
+    // v1.10.160 墙头: 接着看横卡 + (N部·M集·GB | 名称·集数·更新 chips)
+    private var headerBlock: some View {
+        let sizeTag = sizeGB > 0.05 ? " · " + String(format: "%.1f", sizeGB) + " GB" : ""
+        let stats = "\(source.count) 部 · \(epSum) 集\(sizeTag)"
+        return VStack(alignment: .leading, spacing: 10) {
+            if let h = resumeHit {
+                Button { playNow = h } label: {
+                    HStack(spacing: 10) {
+                        Color.clear.frame(width: 52, height: 74)
+                            .overlay { Thumb(url: h.video.url) }
+                            .clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("接着看").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                            Text(h.epN > 0 ? "\(h.seriesName) · 第\(h.epN)集" : h.seriesName)
+                                .font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                            Text("已看 " + String(format: "%02d:%02d", Int(h.watched) / 60, Int(h.watched) % 60))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "play.circle.fill").font(.system(size: 30)).foregroundStyle(.orange)
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                }.buttonStyle(.plain)
+            }
+            HStack(spacing: 8) {
+                Text(stats).font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                ForEach(Array(["名称", "集数", "更新"].enumerated()), id: \.offset) { i, t in
+                    Button { sortMode = i } label: {
+                        Text(t).font(.system(size: 11, weight: sortMode == i ? .bold : .regular))
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(sortMode == i ? Color.orange.opacity(0.16) : Color.gray.opacity(0.12)))
+                            .foregroundStyle(sortMode == i ? Color.orange : .primary)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.top, 6)
+    }
 
     var body: some View {
         // bump 踢一下即全量重分组(认档/清档后立改墙, memo 每次自清)
-        let groups = bump >= 0 ? DramaShelf.group(source) : []
+        let groups = bump >= 0 ? reorder(DramaShelf.group(source)) : []
         return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+            if withHeader { headerBlock }
             LazyVGrid(columns: cols, spacing: 10) {
                 ForEach(groups) { g in
                     if g.isPack {
@@ -244,9 +354,23 @@ struct ShelfGrid<Destination: View>: View {
                 }
             }
             .padding(.horizontal, 10).padding(.top, 10)
+            }
         }
         // v1.10.155 iOS26 悬浮玻璃 TabBar 会压在滚动内容上: 补 90pt 滚动安全垫, 末行完整露出
         .contentMargins(.bottom, 90, for: .scrollContent)
+        // v1.10.160 墙头上身: 后台扫续看目标与仓库体积; 播完回笼重排墙
+        .task(id: bump) {
+            guard withHeader else { return }
+            let src = source
+            resumeHit = await Task.detached(priority: .userInitiated) { Self.scanResume(src) }.value
+            sizeGB = await Task.detached(priority: .background) { Self.scanSize(src) }.value
+        }
+        .onChange(of: playNow) { nv in if nv == nil { bump += 1 } }
+        .fullScreenCover(item: $playNow) { h in
+            InlinePlayer(video: h.video, eps: h.eps, startIdx: h.idx,
+                         dmDir: h.video.url.deletingLastPathComponent())
+                .environmentObject(app)
+        }
         .sheet(item: $openPack) { g in
             NavigationStack {
                 List {
