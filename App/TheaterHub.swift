@@ -1657,15 +1657,42 @@ private struct RankTab: View {
             .padding(.horizontal, 12)
             .padding(.top, 6)
             if topSeg == 2 {
-                if !vm.contents.isEmpty {
-                    ChipScroller(labels: vm.contents.map { ($0.name, $0.id == vm.content || ($0.selected && vm.content.isEmpty)) },
-                                 onPick: { vm.load(content: vm.contents[$0].id, board: "") })
-                }
-                if let cur = vm.contents.first(where: { $0.id == vm.content || $0.selected }),
-                   !cur.boards.isEmpty {
-                    // v1.10.82 小榜切片改文字段, 一级橙胶囊不再跟二级打堆
-                    TextSegRow(names: cur.boards.map { ($0.name, $0.id == vm.board || ($0.selected && vm.board.isEmpty)) },
-                               onPick: { vm.load(board: cur.boards[$0].id) })
+                // v1.10.157 三层→两层: 旧"内容类横滑 + 榜切片横滑"两段各占一行, 叠在一级模式档下头重脚轻。
+                // 把"内容类"收进左侧一枚下拉(显示当前类名+▾, 点开切类), "榜切片"横滑文字行并列其右,
+                // 一行搞定, 筛选维度一个不少, 顶部立轻。
+                if let cur = vm.contents.first(where: { $0.id == vm.content || $0.selected }) ?? vm.contents.first {
+                    HStack(spacing: 6) {
+                        if !vm.contents.isEmpty {
+                            Menu {
+                                ForEach(Array(vm.contents.enumerated()), id: \.offset) { _, c in
+                                    Button {
+                                        vm.load(content: c.id, board: "")
+                                    } label: {
+                                        if c.id == vm.content || (c.selected && vm.content.isEmpty) {
+                                            Label(c.name, systemImage: "checkmark")
+                                        } else {
+                                            Text(c.name)
+                                        }
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(cur.name).lineLimit(1)
+                                    Image(systemName: "chevron.down").font(.caption2)
+                                }
+                                .font(.footnote.weight(.medium))
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .background(Capsule().fill(Color.orange.opacity(0.16)))
+                                .foregroundStyle(.orange)
+                            }
+                            .padding(.leading, 12)
+                        }
+                        if !cur.boards.isEmpty {
+                            TextSegRow(names: cur.boards.map { ($0.name, $0.id == vm.board || ($0.selected && vm.board.isEmpty)) },
+                                       onPick: { vm.load(board: cur.boards[$0].id) })
+                        }
+                        Spacer(minLength: 0)
+                    }
                 }
             }
             if topSeg == 0 {
