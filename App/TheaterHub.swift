@@ -970,7 +970,7 @@ private struct HgZoomHost<Content: View>: View {
 
 extension View {
     @MainActor @ViewBuilder func hgZoomSrc(_ id: String) -> some View {
-        if !id.isEmpty, let ns = TheaterNav.shared.zoomNS {
+        if #available(iOS 18.0, *), !id.isEmpty, let ns = TheaterNav.shared.zoomNS {
             self.matchedTransitionSource(id: id, in: ns)
         } else { self }
     }
