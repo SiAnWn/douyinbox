@@ -244,10 +244,10 @@ struct ShelfGrid<Destination: View>: View {
     }
     nonisolated private static func epNo(_ t: String) -> Int {
         let rng = NSRange(t.startIndex..., in: t)
-        if let r = try? NSRegularExpression(pattern: "第\s*(\d+)\s*集"),
+        if let r = try? NSRegularExpression(pattern: #"第\s*(\d+)\s*集"#),
            let m = r.firstMatch(in: t, options: [], range: rng),
            let g = Range(m.range(at: 1), in: t), let n = Int(t[g]) { return n }
-        if let r = try? NSRegularExpression(pattern: "\d{1,4}"),
+        if let r = try? NSRegularExpression(pattern: #"\d{1,4}"#),
            let m = r.firstMatch(in: t, options: [], range: rng),
            let g = Range(m.range(at: 0), in: t), let n = Int(t[g]) { return n }
         return 0
