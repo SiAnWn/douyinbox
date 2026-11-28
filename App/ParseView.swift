@@ -25,54 +25,153 @@ struct ParseView: View {
 
     private var engine: Engine { EngineStore.current }
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("链接") {
-                    HStack {
-                        TextField("抖音 / B站 / 快手 链接", text: $input)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .focused($linkFocused)
-                        if !input.isEmpty {
-                            Button { input = "" } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                            }.buttonStyle(.borderless)
-                        }
-                        Button { Task { await pasteAndParse() } } label: {
-                            Image(systemName: "doc.on.clipboard").foregroundStyle(.tint)
-                        }.buttonStyle(.borderless)
-                    }
+    // v1.10.156 拾页英雄化改造: 投币口仪式感 + 最近投喂续投 + 引擎用量收底 (纯 UI 不动解析逻辑)
+    private struct RecentDrama: Identifiable {
+        let sid: String
+        let name: String
+        let cover: URL?
+        var id: String { sid }
+    }
+    private func folderMTime(_ u: URL) -> Date {
+        let v = try? u.resourceValues(forKeys: [.contentModificationDateKey])
+        return v?.contentModificationDate ?? Date.distantPast
+    }
+    // 已入库短剧按文件夹改动时间取最新 9 部, 需剧信息.json 有 sid 才能续投到场页详情
+    private var recentDramas: [RecentDrama] {
+        let sorted = app.dramaSeries.sorted { folderMTime($0.url) > folderMTime($1.url) }
+        var out: [RecentDrama] = []
+        for d in sorted where out.count < 9 {
+            guard let m = SeriesMetaStore.load(d.url), !m.sid.isEmpty else { continue }
+            out.append(RecentDrama(sid: m.sid, name: d.name, cover: d.cover))
+        }
+        return out
+    }
+    // 顶部大卡: 虚线投币口 + 输入槽 + 醒目橙钮, 取代旧"链接"小 Section
+    private var heroCard: some View {
+        VStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                    .foregroundStyle(Color.orange.opacity(0.5))
+                VStack(spacing: 8) {
+                    Image(systemName: "tray.and.arrow.down.fill")
+                        .font(.system(size: 28)).foregroundStyle(.orange)
+                    Text(input.isEmpty ? "粘贴一条分享链接，一键存进宝箱" : "已粘贴 · 点下方橙钮开投")
+                        .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
                 }
-                Section {
-                    Button {
-                        linkFocused = false
-                        Task { await parseWithFreshClip() }
-                    } label: {
-                        HStack {
-                            if busy { ProgressView() }
-                            Text(busy ? "处理中…" : (input.isEmpty ? "一键粘贴并解析" : "解析 / 识别合集"))
-                        }
-                    }.disabled(busy)
-                    Text(status).font(.footnote).foregroundStyle(.secondary)
-                    if showProgress {
-                        ProgressView(value: min(max(progress, 0), 1))
-                        Text("\(Int(progress * 100))% · \(speedText)").font(.footnote).foregroundStyle(.secondary)
-                    }
+            }
+            .frame(height: 104)
+            .padding(.top, 2)
+            HStack(spacing: 10) {
+                Image(systemName: "link").font(.subheadline).foregroundStyle(.secondary)
+                TextField("红果 / 抖音 / B站 / 快手 链接", text: $input)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($linkFocused)
+                if !input.isEmpty {
+                    Button { input = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }.buttonStyle(.borderless)
                 }
-                Section("引擎 · 用量") {
-                    Button { showSettings = true } label: {
-                        Label("当前引擎：\(engine.label)", systemImage: "gearshape")
-                            .font(.footnote)
-                    }
-                    if engine.isIfphp {
-                        Text("今日 \(quota.day)/\(CallStats.limits.day) · 本月 \(quota.month)/\(CallStats.limits.month)")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    } else {
-                        Text("免费无配额，单条约 5~25 秒，仅支持抖音")
-                            .font(.footnote).foregroundStyle(.secondary)
+                Button { Task { await pasteAndParse() } } label: {
+                    Image(systemName: "doc.on.clipboard").foregroundStyle(.tint)
+                }.buttonStyle(.borderless)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.tertiarySystemGroupedBackground)))
+            Button {
+                linkFocused = false
+                Task { await parseWithFreshClip() }
+            } label: {
+                HStack(spacing: 8) {
+                    if busy { ProgressView().tint(.white) }
+                    Text(busy ? "处理中…" : (input.isEmpty ? "一键粘贴并解析" : "解析 / 识别合集"))
+                        .font(.headline).foregroundStyle(.white)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 14)
+                .background(Capsule().fill(Color.orange))
+            }.buttonStyle(.plain).disabled(busy)
+            Text(status).font(.footnote).foregroundStyle(.secondary)
+            if showProgress {
+                ProgressView(value: min(max(progress, 0), 1))
+                Text("\(Int(progress * 100))% · \(speedText)").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+    }
+    // 中部: 最近投喂续投横滑条, 点海报 → 切场页 + 推该剧详情(补投缺集/连播)
+    private var recentStrip: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("最近投喂").font(.subheadline.weight(.semibold))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(recentDramas) { d in
+                        Button {
+                            app.selection = .theater
+                            TheaterNav.shared.go(HgWant(sid: d.sid, title: d.name), "recent")
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Color.clear
+                                    .frame(width: 92, height: 130)
+                                    .overlay {
+                                        if let c = d.cover { Thumb(url: c) } else { Color(white: 0.15) }
+                                    }
+                                    .clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                Text(d.name).font(.system(size: 11, weight: .semibold))
+                                    .lineLimit(1).frame(width: 92)
+                            }
+                        }.buttonStyle(.plain)
                     }
                 }
             }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+    }
+    // 底部: 引擎·用量收成紧凑卡
+    private var engineCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { showSettings = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "gearshape").foregroundStyle(.secondary)
+                    Text("当前引擎：").foregroundStyle(.secondary)
+                    Text(engine.label).foregroundStyle(.orange).fontWeight(.medium)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                }
+            }.buttonStyle(.plain)
+            Divider().opacity(0.5)
+            if engine.isIfphp {
+                Text("今日 \(quota.day)/\(CallStats.limits.day) · 本月 \(quota.month)/\(CallStats.limits.month)")
+                    .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Text("免费无配额，单条约 5~25 秒，仅支持抖音")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    heroCard
+                    if !recentDramas.isEmpty { recentStrip }
+                    engineCard
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 110)
+            }
+            .background(Color(.systemGroupedBackground))
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .keyboard) {
