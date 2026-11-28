@@ -48,11 +48,11 @@ enum LocalDramaKit {
         var s = name
         let rng = NSRange(s.startIndex..., in: s)
         if let r = try? NSRegularExpression(pattern: #"第\s*[0-9一二三四五六七八九十]+\s*[季部]|season\s*\d+"#, options: [.caseInsensitive]) {
-            s = r.string(byReplacingMatches: s, options: [], range: rng, withTemplate: "")
+            s = r.stringByReplacingMatches(in: s, options: [], range: rng, withTemplate: "")
         }
         if let r2 = try? NSRegularExpression(pattern: #"[\s\-_·]+[0-9]{1,3}$"#) {
             let r2rng = NSRange(s.startIndex..., in: s)
-            s = r2.string(byReplacingMatches: s, options: [], range: r2rng, withTemplate: "")
+            s = r2.stringByReplacingMatches(in: s, options: [], range: r2rng, withTemplate: "")
         }
         return String(String.UnicodeScalarView(s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })).lowercased()
     }
