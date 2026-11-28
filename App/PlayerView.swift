@@ -562,6 +562,11 @@ struct EpisodePlayer: View {
     // v1.10.125 短剧点集页补弹幕(用户报障: 只有坊入口有弹幕) — 与映/InlinePlayer 同款离线飘屏
     @State private var dmAll: [Int: [DMItem]] = [:]
     @State private var dmItems: [DMItem] = []
+    // v1.10.163 控制台化三件状态 + app 环境(收藏/改名/删除走现成账)
+    @State private var showEpSheet = false
+    @State private var locked = false
+    @State private var dmOn = true
+    @EnvironmentObject private var app: AppState
 
     init(items: [VideoItem], start: Int) {
         self.items = items
@@ -585,14 +590,17 @@ struct EpisodePlayer: View {
 
                 if showUI {
                     VStack {
-                        HStack {
+                        HStack(spacing: 10) {
                             Button { dismiss() } label: {
                                 Image(systemName: "chevron.down").font(.title2).foregroundStyle(.white).shadow(radius: 3)
                             }
                             Spacer()
-                            Text("第 \(index + 1)/\(items.count) 集").font(.subheadline).foregroundStyle(.white)
-                                .padding(.horizontal, 12).padding(.vertical, 6)
-                                .background(Capsule().fill(.black.opacity(0.45)))
+                            // 锁屏: 藏尽面板只留右上小锁(参考图同款)
+                            Button { withAnimation { locked = true; showUI = false } } label: {
+                                Image(systemName: "lock").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                                    .frame(width: 36, height: 28)
+                                    .background(Capsule().fill(.black.opacity(0.45)))
+                            }
                             Button { fill.toggle() } label: {
                                 Text(fill ? "拉伸" : "适配").font(.subheadline).foregroundStyle(.white)
                                     .padding(.horizontal, 14).padding(.vertical, 7)
@@ -600,9 +608,61 @@ struct EpisodePlayer: View {
                             }
                         }.padding()
                         Spacer()
-                        PlayerScrubber(pc: pc)
-                        Text(items[index].title).font(.headline).foregroundStyle(.white).lineLimit(2)
-                            .multilineTextAlignment(.center).padding(.horizontal)
+                        // v1.10.163 底部控制台: 本集海报卡+剧名集数集题 | 右竖列 收藏/选集/弹幕/更多
+                        // 倍速与进度行自带(Scrubber 旋钮), 不再重复造
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .bottom, spacing: 10) {
+                                Color.clear
+                                    .frame(width: 54, height: 76)
+                                    .overlay { Thumb(url: items[index].url) }
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(alignment: .bottomTrailing) {
+                                        Text("已存")
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 5).padding(.vertical, 2)
+                                            .background(Capsule().fill(Color.black.opacity(0.55)))
+                                            .padding(3)
+                                    }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(dramaName).font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(.white).lineLimit(1)
+                                    Text("第 \(index + 1) 集 · 共 \(items.count) 集")
+                                        .font(.caption).foregroundStyle(.white.opacity(0.85))
+                                    Text(items[index].title).font(.caption2)
+                                        .foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                                }
+                                Spacer(minLength: 6)
+                                VStack(spacing: 12) {
+                                    railBtn(app.favorites.contains(items[index].id) ? "star.fill" : "star",
+                                            "收藏", app.favorites.contains(items[index].id)) {
+                                        app.toggleFav(items[index].id)
+                                    }
+                                    railBtn("square.grid.2x2", "选集", false) { showEpSheet = true }
+                                    if !dmAll.isEmpty {
+                                        railBtn(dmOn ? "bubble.left.fill" : "bubble.left", "弹幕", dmOn) { toggleDanmaku() }
+                                    }
+                                    Menu {
+                                        Button { app.beginRename(items[index]) } label: { Label("改名", systemImage: "pencil") }
+                                        Button(role: .destructive) {
+                                            app.deleteVideo(items[index])
+                                        } label: { Label("删除", systemImage: "trash") }
+                                        ShareLink(item: items[index].url) { Label("分享文件", systemImage: "square.and.arrow.up") }
+                                    } label: {
+                                        VStack(spacing: 3) {
+                                            Image(systemName: "ellipsis").font(.system(size: 19))
+                                            Text("更多").font(.system(size: 9))
+                                        }
+                                        .foregroundStyle(.white)
+                                        .frame(width: 44, height: 44)
+                                        .background(Capsule().fill(.black.opacity(0.45)))
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                            PlayerScrubber(pc: pc)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 6)
                     }
                     .transition(.opacity)
                 }
@@ -616,6 +676,40 @@ struct EpisodePlayer: View {
             }
         }
         .statusBarHidden(!showUI)
+        .overlay(alignment: .topTrailing) {
+            if locked {
+                Button { locked = false } label: {
+                    Image(systemName: "lock.fill").font(.title3)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .padding(8).background(Capsule().fill(.black.opacity(0.35)))
+                }.padding(14)
+            }
+        }
+        .sheet(isPresented: $showEpSheet) {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10),
+                                    GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, v in
+                        Button { pickEp(i) } label: {
+                            CoverTile(v: v)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(alignment: .bottom) {
+                                    Text("第\(i + 1)集")
+                                        .font(.system(size: 9, weight: .semibold)).monospacedDigit()
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5).padding(.vertical, 2)
+                                        .background(Capsule().fill(.black.opacity(0.55)))
+                                        .padding(3)
+                                }
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(i == index ? Color.orange : Color.clear, lineWidth: 2))
+                        }.buttonStyle(.plain)
+                    }
+                }
+                .padding(12)
+            }
+            .presentationDetents([.medium, .large])
+        }
         .onAppear {
             if index < items.count {
                 let dir = items[index].url.deletingLastPathComponent()
@@ -630,11 +724,35 @@ struct EpisodePlayer: View {
         .onDisappear { pc.stop(); pc.removeObs() }
     }
 
+    // ---- v1.10.163 控制台小件 ----
+    private var dramaName: String { items[index].url.deletingLastPathComponent().lastPathComponent }
+    private func toggleDanmaku() {
+        dmOn.toggle()
+        dmItems = dmOn ? (dmAll[index + 1] ?? []) : []
+    }
+    private func pickEp(_ i: Int) {
+        showEpSheet = false
+        index = i
+        dmItems = dmOn ? (dmAll[i + 1] ?? []) : []
+        pc.load(items[i].url, id: items[i].id)
+    }
+    private func railBtn(_ icon: String, _ label: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 19))
+                Text(label).font(.system(size: 9))
+            }
+            .foregroundStyle(on ? Color.orange : .white)
+            .frame(width: 44, height: 44)
+            .background(Capsule().fill(.black.opacity(0.45)))
+        }.buttonStyle(.plain)
+    }
+
     private var nav: some Gesture {
         DragGesture().onEnded { g in
             let dx = g.translation.width, dy = g.translation.height
             if abs(dx) > abs(dy) {
-                withAnimation { showUI = (dx > 0) }
+                withAnimation { showUI = (dx > 0) && !locked }
             } else {
                 if dy < -60 { next() }
                 else if dy > 60 { dismiss() }
@@ -645,7 +763,7 @@ struct EpisodePlayer: View {
     private func next() {
         if index + 1 < items.count {
             index += 1
-            dmItems = dmAll[index + 1] ?? []
+            dmItems = dmOn ? (dmAll[index + 1] ?? []) : []
             pc.load(items[index].url, id: items[index].id)
         } else {
             pc.pause()

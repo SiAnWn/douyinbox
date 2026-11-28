@@ -127,7 +127,7 @@ struct DramaEpisodes: View {
         .toolbar(.hidden, for: .tabBar)
         .navigationDestination(for: Series.self) { s in DramaEpisodes(series: s) }
         .fullScreenCover(isPresented: $showEp) {
-            EpisodePlayer(items: eps, start: epStart)
+            EpisodePlayer(items: eps, start: epStart).environmentObject(app)
         }
     }
 
