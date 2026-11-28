@@ -80,7 +80,7 @@ final class TheaterNav: ObservableObject {
     }
 
     var bind: Binding<NavigationPath>?
-    var zoomNS = NamespaceID()      // v1.10.158 海报飞入共享namespace(栈根 @Namespace 注入)
+    var zoomNS: Namespace.ID?       // v1.10.158b 海报飞入共享namespace(Namespace.ID 无公开构造, 由栈根 @Namespace 注入)
 
     private func push(_ r: Route, _ tag: String) {
         HGTrail.note("hg nav push " + (tag.isEmpty ? "?" : tag) + " depth=" + String(bind?.wrappedValue.count ?? -1))
@@ -969,12 +969,14 @@ private struct HgZoomHost<Content: View>: View {
 }
 
 extension View {
-    @ViewBuilder func hgZoomSrc(_ id: String) -> some View {
-        if !id.isEmpty { self.matchedTransitionSource(id: id, in: TheaterNav.shared.zoomNS) } else { self }
+    @MainActor @ViewBuilder func hgZoomSrc(_ id: String) -> some View {
+        if !id.isEmpty, let ns = TheaterNav.shared.zoomNS {
+            self.matchedTransitionSource(id: id, in: ns)
+        } else { self }
     }
-    @ViewBuilder func hgZoomTo(_ zid: String) -> some View {
-        if #available(iOS 18.0, *), !zid.isEmpty {
-            self.navigationTransition(.zoom(sourceID: zid, in: TheaterNav.shared.zoomNS))
+    @MainActor @ViewBuilder func hgZoomTo(_ zid: String) -> some View {
+        if #available(iOS 18.0, *), !zid.isEmpty, let ns = TheaterNav.shared.zoomNS {
+            self.navigationTransition(.zoom(sourceID: zid, in: ns))
         } else { self }
     }
 }
