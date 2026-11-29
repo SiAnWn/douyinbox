@@ -254,6 +254,7 @@ struct ParseView: View {
                                     .lineLimit(1).minimumScaleFactor(0.75)
                             }
                         }.buttonStyle(.plain)
+                        .pressScale()   // v176 按压微动效
                         .contextMenu {
                             Button { resumePlay(d, fromStart: true) } label: { Label("从头观看", systemImage: "play.from.start") }
                             if !d.sid.isEmpty {

@@ -29,6 +29,7 @@ struct LibraryView: View {
     @State private var batchTagShow = false
     @State private var batchTagName = ""
     @State private var batchDelShow = false
+    @State private var durMap: [String: Int] = [:]   // v176 时长燃料: id->秒, 现读现铺
     private let cols = [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())]
 
     private func pool(_ kind: Int) -> [VideoItem] {
@@ -45,9 +46,28 @@ struct LibraryView: View {
         switch sort {
         case 1: list.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         case 2: list.sort { $0.size > $1.size }
+        case 3:   // v176 时长排序: 没读到的以体积垫后, 账本边灌边精排
+            list.sort { a, b in
+                let da = durMap[a.id] ?? 0, db = durMap[b.id] ?? 0
+                return da == db ? a.size > b.size : da > db
+            }
         default: list.sort { $0.modDate > $1.modDate }
         }
         return list
+    }
+
+    // v176 时长燃料泵: DurCache 串行现读, 排序切档即点火, 每读到一条精排一次
+    private func fillDurs() async {
+        for v in pool(kind) where durMap[v.id] == nil {
+            let s = await DurCache.shared.dur(v.url)
+            if !Task.isCancelled, sort == 3 { durMap[v.id] = Self.durSec(s) }
+        }
+    }
+    static func durSec(_ s: String) -> Int {
+        let p = s.split(separator: ":").map { Int($0) ?? 0 }
+        if p.count == 3 { return p[0] * 3600 + p[1] * 60 + p[2] }
+        if p.count == 2 { return p[0] * 60 + p[1] }
+        return 0
     }
 
     private var vidCount: Int { app.videos.filter { !$0.isAudio }.count }
@@ -161,6 +181,9 @@ struct LibraryView: View {
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if selMode && !sel.isEmpty { selBar }   // v175 多选底栏
                     }
+                    .task(id: sort) {
+                        if sort == 3 { await fillDurs() }   // v176 时长燃料点火
+                    }
             }
             .navigationTitle(navTitle)
             .searchable(text: $search, prompt: "搜索")
@@ -179,6 +202,7 @@ struct LibraryView: View {
                         Button("最新") { sort = 0 }
                         Button("名称") { sort = 1 }
                         Button("大小") { sort = 2 }
+                        Button("时长") { sort = 3 }   // v176
                     } label: { Image(systemName: "arrow.up.arrow.down") }
                 }
             }
@@ -310,6 +334,7 @@ struct LibraryView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .pressScale()   // v176 按压微动效
                         .contextMenu {
                             Button { app.toggleFav(v.id) } label: {
                                 Label(app.favorites.contains(v.id) ? "取消收藏" : "收藏",

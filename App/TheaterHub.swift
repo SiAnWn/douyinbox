@@ -1317,6 +1317,7 @@ private struct Grid2Cards: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .pressScale()   // v176 按压微动效
                 .hgZoomSrc("grid" + s.id)
                 .onAppear { nearEnd(i) }
             }
@@ -1379,6 +1380,7 @@ struct Grid2Lite: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .pressScale()   // v176 按压微动效
                 .hgZoomSrc("lite" + c.sid)
                 .onAppear { nearEnd(i) }
             }

@@ -401,6 +401,23 @@ struct EmptyArt<Actions: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+// v1.10.176 按压微动效: 全盒卡片门面, 按下缩一点松手弹簧回, 与滚动并行不打架
+struct PressScaleStyle: ViewModifier {
+    @State private var down = false
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(down ? 0.965 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.62), value: down)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in if !down { down = true } }
+                    .onEnded { _ in down = false }
+                    .onCancelled { down = false }
+            )
+    }
+}
+extension View { func pressScale() -> some View { modifier(PressScaleStyle()) } }
+
 extension EmptyArt where Actions == EmptyView {
     init(_ icon: String, _ title: String, _ hint: String = "") {
         self.init(icon, title, hint, actions: { EmptyView() })
