@@ -500,9 +500,13 @@ struct InlinePlayer: View {
                                 if let es = eps {
                                     Text("第 \(eIdx + 1) 集 · 共 \(es.count) 集")
                                         .font(.caption).foregroundStyle(.white.opacity(0.85))
+                                        .contentTransition(.numericText())   // v177 切集滚号
+                                        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: eIdx)
                                 }
                                 Text(shown.title).font(.caption2)
                                     .foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                                    .contentTransition(.interpolate)   // v177 集题渐变
+                                    .animation(.spring(response: 0.35, dampingFraction: 0.8), value: eIdx)
                             }
                             Spacer(minLength: 6)
                             VStack(spacing: 12) {
@@ -759,8 +763,12 @@ struct EpisodePlayer: View {
                                         .foregroundStyle(.white).lineLimit(1)
                                     Text("第 \(index + 1) 集 · 共 \(items.count) 集")
                                         .font(.caption).foregroundStyle(.white.opacity(0.85))
+                                        .contentTransition(.numericText())   // v177 切集滚号
+                                        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: index)
                                     Text(items[index].title).font(.caption2)
                                         .foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                                        .contentTransition(.interpolate)   // v177 集题渐变
+                                        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: index)
                                 }
                                 Spacer(minLength: 6)
                                 VStack(spacing: 12) {

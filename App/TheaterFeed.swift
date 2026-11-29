@@ -242,6 +242,8 @@ struct FeedReel: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.9))
                     .shadow(color: .black.opacity(0.7), radius: 3)
+                    .contentTransition(.numericText())   // v177 切集滚号
+                    .animation(.spring(response: 0.35, dampingFraction: 0.8), value: epIdx)
                 Spacer()
                 if !metaDesc.isEmpty {
                     Button { showDesc = true } label: {

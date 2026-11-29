@@ -5,6 +5,23 @@ import UserNotifications
 // ——别人拉仓库构建不会消耗你的额度
 // Quota / CallStats 已移至 Engines.swift（灵动岛扩展也需要链接）
 
+// v1.10.177 设置页体检重写:
+// ① 红果两钮合并(重置匿名设备 与 线路急救包 本就一件事, 合一)
+// ② 工具列改系统设置铭牌风(色板图标+两行说明), 尾巴三段长说明文字收进副行
+// ③ 红果文案与时俱进(旧"出口被风控换节点即可"已实战证伪: 鲜号十分钟寿命才是真相)
+
+private struct PlateIcon: View {
+    let sys: String
+    let color: Color
+    var body: some View {
+        Image(systemName: sys)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 29, height: 29)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(color))
+    }
+}
+
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var app: AppState
@@ -44,19 +61,30 @@ struct SettingsView: View {
                             .textSelection(.enabled)
                     }
                 }
+                // v1.10.177 红果: 双钮合一 + 世界观更新
                 Section("红果短剧") {
-                    Button("重置红果匿名设备（被风控/冷却熔断时用）") {
+                    Button {
                         hgBusy = true
                         Task {
                             if let c = Hongguo.client { try? await c.resetDevice() }
                             HGCurrent.clearSoftBlock()
-                            hgMsg = "已换新匿名设备并解除线路熔断，可重试红果链接（配合开关一次飞行模式换 IP 更稳）"
+                            UserDefaults.standard.removeObject(forKey: "hgLiftDevice")
+                            UserDefaults.standard.removeObject(forKey: "hgTtwid")
+                            hgMsg = "鲜号已丢 · 熔断已解 · 门票已清；重试红果链接会自动注册新号（飞行模式开关一次换出口更稳）"
                             hgBusy = false
                         }
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("红果线路急救包")
+                                Text("解除熔断 · 丢注册鲜号 · 清门票，一键重启红果身份")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { PlateIcon(sys: "cross.case.fill", color: .red) }
                     }
                     .disabled(hgBusy)
                     if !hgMsg.isEmpty { Text(hgMsg).font(.caption).foregroundStyle(.secondary) }
-                    Text("红果走专属引擎：链接粘贴即自动识别，免登录不耗 API 配额；出口 IP 被风控换节点即可。")
+                    Text("红果走官方签名引擎，匿名即用：注册号只有约 10 分钟寿命，长剧批量中途会自动换号属正常；整批都空多半是该出口被分了风控桶，点上方急救包再试。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("工具") {
@@ -69,9 +97,7 @@ struct SettingsView: View {
                                 Text("书签速达 · 长按存图 · 记住登录 · ✨ 图叻聚图")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
-                        } icon: {
-                            Image(systemName: "globe").foregroundStyle(.blue)
-                        }
+                        } icon: { PlateIcon(sys: "globe", color: .blue) }
                     }
                     NavigationLink {
                         SniffView()
@@ -82,9 +108,7 @@ struct SettingsView: View {
                                 Text("抖音短剧 1080p · 任意网页 m3u8/mp4 抓取入库")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
-                        } icon: {
-                            Image(systemName: "dot.radiowaves.right").foregroundStyle(.purple)
-                        }
+                        } icon: { PlateIcon(sys: "dot.radiowaves.right", color: .purple) }
                     }
                     Button {
                         metaBusy = true
@@ -97,54 +121,27 @@ struct SettingsView: View {
                             }
                         }
                     } label: {
-                        Label("补齐旧剧档案（演员·评分·分类）", systemImage: "person.2.badge.plus")
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("补齐旧剧档案")
+                                Text("演员 · 评分 · 分类 · 简介 · 官方封面，一部一次查询，匿名零配额")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { PlateIcon(sys: "person.2.badge.plus", color: .orange) }
                     }
                     .disabled(metaBusy)
-
-                    Button {
-                        HGCurrent.clearSoftBlock()
-                        UserDefaults.standard.removeObject(forKey: "hgLiftDevice")
-                        UserDefaults.standard.removeObject(forKey: "hgTtwid")
-                        metaMsg = "熔断已解除 · 设备与门票已丢弃 · 换个海外节点再投"
+                    NavigationLink {
+                        DanmakuHelpView()
                     } label: {
-                        Label("红果线路急救包（解除熔断+丢设备+换门票）", systemImage: "cross.case.fill")
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("弹幕工具箱")
+                                Text("给旧剧补拉 / 换马甲重采加餐，全程离线，完成自动上屏")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { PlateIcon(sys: "text.bubble", color: .teal) }
                     }
-                    .disabled(metaBusy)
                     if !metaMsg.isEmpty { Text(metaMsg).font(.caption).foregroundStyle(.secondary) }
-                    Button {
-                        metaBusy = true
-                        Task {
-                            await DanmakuStore.backfill(app) { s in
-                                Task { @MainActor in
-                                    metaMsg = s
-                                    if s.hasPrefix("弹幕补齐") { metaBusy = false }
-                                }
-                            }
-                        }
-                    } label: {
-                        Label("给旧剧补弹幕（离线飘屏素材）", systemImage: "text.bubble")
-                    }
-                    .disabled(metaBusy)
-                    Button {
-                        metaBusy = true
-                        Task {
-                            await DanmakuStore.reharvest(app) { s in
-                                Task { @MainActor in
-                                    metaMsg = s
-                                    if s.hasPrefix("重采完成") || s.hasPrefix("没有已有") { metaBusy = false }
-                                }
-                            }
-                        }
-                    } label: {
-                        Label("换马甲重采弹幕（给已有弹幕加餐）", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .disabled(metaBusy)
-                    Text("服务器给每台设备发的精选套餐各不相同——这按钮给已有弹幕的存量剧逐部换设备马甲再榨干扫一轮，新料去重后增量并入（旧的永不丢）。每部约半分钟到几分钟，中途退出已收部分已落盘。")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("弹幕随档案一起自动入库；这里给已经下过的旧剧补拉（每部约 2-5 分钟后台跑）。拉完后坊里/观看全集自动飘，全程离线。")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text("整剧下载完成会自动领档案；这里给已经下过的旧剧按剧名补一份（一部一次查询，全程匿名不耗配额）。坊页底条会显示演员·评分。")
-                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("灵动岛") {
                     Toggle("切到后台时常驻待命", isOn: $app.islandOn)
@@ -184,5 +181,70 @@ struct SettingsView: View {
             }
             .onChange(of: engine) { nv in EngineStore.current = nv }
         }
+    }
+}
+
+// v1.10.177 弹幕两钮收进二级页(说明归位, 主列表不再拖三段长文)
+private struct DanmakuHelpView: View {
+    @EnvironmentObject var app: AppState
+    @State private var busy = false
+    @State private var msg = ""
+
+    var body: some View {
+        Form {
+            Section("补拉缺失") {
+                Button {
+                    busy = true
+                    Task {
+                        await DanmakuStore.backfill(app) { s in
+                            Task { @MainActor in
+                                msg = s
+                                if s.hasPrefix("弹幕补齐") { busy = false }
+                            }
+                        }
+                    }
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("给旧剧补弹幕")
+                            Text("只处理档案里没有弹幕的存量剧，每部约 2-5 分钟，中途退出已收部分已落盘")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: { PlateIcon(sys: "text.bubble", color: .teal) }
+                }
+                .disabled(busy)
+            }
+            Section("换马甲重采") {
+                Button {
+                    busy = true
+                    Task {
+                        await DanmakuStore.reharvest(app) { s in
+                            Task { @MainActor in
+                                msg = s
+                                if s.hasPrefix("重采完成") || s.hasPrefix("没有已有") { busy = false }
+                            }
+                        }
+                    }
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("给已有弹幕加餐")
+                            Text("服务器每台设备发不同套餐——逐部换马甲再榨一轮，新料去重增量并入（旧的永不丢），每部半分钟到几分钟")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: { PlateIcon(sys: "arrow.triangle.2.circlepath", color: .teal) }
+                }
+                .disabled(busy)
+            }
+            if !msg.isEmpty {
+                Section { Text(msg).font(.caption).foregroundStyle(.secondary) }
+            }
+            Section {
+                Text("弹幕随档案自动入库；拉完后坊里/观看全集自动飘，全程离线。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("弹幕工具箱")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
