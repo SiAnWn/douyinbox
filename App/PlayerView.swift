@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import UIKit
+import MediaPlayer   // v178 锁屏/控制中心媒体卡
 
 // 每个视频（按路径）记住播放进度，下次续播
 enum ProgressStore {
@@ -9,7 +10,18 @@ enum ProgressStore {
         UserDefaults.standard.set(t, forKey: "prog_" + id)
         markWatch(id)   // v1.10.170 每次存进度顺手记一笔"最后看过"时刻(拾页接着看排序用)
     }
-    static func clear(_ id: String) { UserDefaults.standard.removeObject(forKey: "prog_" + id) }
+    static func clear(_ id: String) {
+        UserDefaults.standard.removeObject(forKey: "prog_" + id)
+        UserDefaults.standard.removeObject(forKey: "progF_" + id)   // v178 分率同穴同清
+    }
+
+    // v1.10.178 看一半分率: 单独存百分比(封顶1, 播完记1), 影卡封面进度线用
+    static func setFrac(_ id: String, _ f: Double) {
+        UserDefaults.standard.set(min(max(f, 0.01), 1), forKey: "progF_" + id)
+    }
+    static func frac(_ id: String) -> Double? {
+        (UserDefaults.standard.object(forKey: "progF_" + id) as? NSNumber)?.doubleValue
+    }
     // v1.10.83 分得清"没播过"与"播完清零"(get 两头都是 0)
     static func has(_ id: String) -> Bool { UserDefaults.standard.object(forKey: "prog_" + id) != nil }
 
@@ -43,6 +55,136 @@ final class AVPlayerRegistry {
     }
 }
 
+// v1.10.178 锁屏/控制中心媒体卡: 自绘播放墙不会自动上报媒体信息,
+// 手动扛 MPNowPlayingInfoCenter + 遥控命令(播停/拖动/快进退/变速) + 来电中断续播
+@MainActor
+final class NowPlayingHub {
+    static let shared = NowPlayingHub()
+    weak var owner: PlayerController?
+    private var wired = false
+    private var resumeAfterCall = false
+    private var artMemo: [URL: MPMediaItemArtwork] = [:]
+    private var lastPush = Date()
+
+    func adopt(_ c: PlayerController) {
+        owner = c
+        ensureWired()
+        try? AVAudioSession.sharedInstance().setCategory(.playback)   // 播片即接管音频焦点(锁屏卡前提)
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: c.nowTitle ?? c.curURL?.deletingPathExtension().lastPathComponent ?? "百宝箱",
+            MPMediaItemPropertyMediaType: MPMediaType.movie.rawValue,
+            MPMediaItemPropertyPlaybackDuration: max(c.duration, 0),
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: c.currentTime,
+            MPNowPlayingInfoPropertyPlaybackRate: Double(c.playing ? c.rate : 0),
+        ]
+        if let sub = c.nowSub { info[MPMediaItemPropertyAlbumTitle] = sub }
+        if let u = c.curURL, let a = artMemo[u] { info[MPMediaItemPropertyArtwork] = a }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        if let u = c.curURL, artMemo[u] == nil { fetchArt(c, u) }
+    }
+    func setTitle(_ c: PlayerController) {
+        guard owner === c else { return }
+        var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+        info[MPMediaItemPropertyTitle] = c.nowTitle ?? c.curURL?.deletingPathExtension().lastPathComponent ?? "百宝箱"
+        if let sub = c.nowSub { info[MPMediaItemPropertyAlbumTitle] = sub }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+    func push(_ c: PlayerController) {
+        guard owner === c else { return }
+        var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+        info[MPMediaItemPropertyPlaybackDuration] = max(c.duration, 0)
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = c.currentTime
+        info[MPNowPlayingInfoPropertyPlaybackRate] = Double(c.playing ? c.rate : 0)
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+    func pushThrottled(_ c: PlayerController) {   // 心跳观察器顺车上货, 1 秒一档
+        if Date().timeIntervalSince(lastPush) >= 1 { lastPush = Date(); push(c) }
+    }
+    func release(_ c: PlayerController) {
+        guard owner === c else { return }
+        owner = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)   // 交还 politely(下载保活音不再打扰人)
+    }
+    private func fetchArt(_ c: PlayerController, _ url: URL) {   // 封面=视频首帧, 后台抽帧缓存
+        Task.detached(priority: .utility) {
+            let gen = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            gen.appliesPreferredTrackTransform = true
+            gen.maximumSize = CGSize(width: 600, height: 600)
+            guard let cg = try? gen.copyCGImage(at: .zero, actualTime: nil) else { return }
+            let art = MPMediaItemArtwork(rootSize: CGSize(width: 600, height: 600), image: UIImage(cgImage: cg))
+            Task { @MainActor in
+                let h = NowPlayingHub.shared
+                if h.artMemo[url] == nil { h.artMemo[url] = art }
+                guard h.owner === c, var info = MPNowPlayingInfoCenter.default().nowPlayingInfo else { return }
+                info[MPMediaItemPropertyArtwork] = art
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            }
+        }
+    }
+    private func ensureWired() {
+        if wired { return }
+        wired = true
+        let cc = MPRemoteCommandCenter.shared()
+        cc.playCommand.handler = { [weak self] _ in
+            guard let o = self?.owner else { return .noPlayingApplication }
+            o.player.play(); o.playing = true
+            return .success
+        }
+        cc.pauseCommand.handler = { [weak self] _ in
+            guard let o = self?.owner else { return .noPlayingApplication }
+            o.player.pause(); o.playing = false
+            return .success
+        }
+        cc.togglePlayPauseCommand.handler = { [weak self] _ in
+            guard let o = self?.owner else { return .noPlayingApplication }
+            o.togglePlay()
+            return .success
+        }
+        cc.changePlaybackPositionCommand.handler = { [weak self] e in
+            guard let o = self?.owner, let ev = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            o.seek(ev.positionTime)
+            return .success
+        }
+        cc.skipForwardCommand.preferredIntervals = [30]
+        cc.skipForwardCommand.handler = { [weak self] _ in
+            guard let o = self?.owner else { return .noPlayingApplication }
+            o.seek(min(o.currentTime + 30, max(o.duration - 1, 0)))
+            return .success
+        }
+        cc.skipBackwardCommand.preferredIntervals = [15]
+        cc.skipBackwardCommand.handler = { [weak self] _ in
+            guard let o = self?.owner else { return .noPlayingApplication }
+            o.seek(max(o.currentTime - 15, 0))
+            return .success
+        }
+        cc.changePlaybackRateCommand.supportedPlaybackRates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
+        cc.changePlaybackRateCommand.handler = { [weak self] e in
+            guard let o = self?.owner, let ev = e as? MPChangePlaybackRateCommandEvent else { return .commandFailed }
+            o.setRate(Float(ev.playbackRate))
+            return .success
+        }
+        // 来电/Siri 打断: 先停, 系统放行才续, 没人打扰时绝不偷开
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification,
+                                               object: AVAudioSession.sharedInstance(), queue: .main) { [weak self] n in
+            guard let s = self, let raw = n.userInfo else { return }
+            if let t = (raw[AVAudioSessionInterruptionTypeKey] as? NSNumber).flatMap({ AVAudioSession.InterruptionType(rawValue: $0.uintValue) }) {
+                switch t {
+                case .began:
+                    if let o = s.owner, o.playing { s.resumeAfterCall = true; o.player.pause(); o.playing = false }
+                case .ended:
+                    let opts = (raw[AVAudioSessionInterruptionOptionKey] as? NSNumber).flatMap { AVAudioSession.InterruptionOptions(rawValue: $0.uintValue) } ?? []
+                    if s.resumeAfterCall, opts.contains(.shouldResume) {
+                        s.resumeAfterCall = false
+                        if let o = s.owner { o.player.play(); o.playing = true }
+                    }
+                @unknown default: break
+                }
+            }
+        }
+    }
+}
+
 @MainActor
 final class PlayerController: ObservableObject {
     let player = AVPlayer()
@@ -50,6 +192,10 @@ final class PlayerController: ObservableObject {
     @Published var duration: Double = 0
     @Published var rate: Float = 1
     @Published var playing = true
+    // v1.10.178 锁屏卡料仓: 标题缺省用文件名(剧集文件名自带 第N集·标题 语义)
+    private(set) var curURL: URL?
+    var nowTitle: String? { didSet { NowPlayingHub.shared.setTitle(self) } }
+    var nowSub: String? { didSet { NowPlayingHub.shared.setTitle(self) } }
 
     init() { AVPlayerRegistry.shared.register(self) }
 
@@ -62,6 +208,7 @@ final class PlayerController: ObservableObject {
             player.pause()
             playing = false
         }
+        NowPlayingHub.shared.push(self)   // v178 播停换挡同步锁屏卡
     }
 
     private var endObs: NSObjectProtocol?
@@ -73,6 +220,7 @@ final class PlayerController: ObservableObject {
         removeTime()   // v172 内功: 换集重入时旧心跳观察器被覆盖了没摘走, 越换攒越多
         saveProgress()
         currentID = id
+        curURL = url   // v178 锁屏卡取料
         currentTime = 0; duration = 0
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
@@ -89,6 +237,7 @@ final class PlayerController: ObservableObject {
         AVPlayerRegistry.shared.quiet(except: self)
         player.playImmediately(atRate: rate)
         playing = true
+        NowPlayingHub.shared.adopt(self)   // v178 锁屏卡上任
         timeObs = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] _ in
             guard let self = self, let it = self.player.currentItem else { return }
@@ -97,6 +246,7 @@ final class PlayerController: ObservableObject {
             Task { @MainActor in
                 if t.isFinite { self.currentTime = t }
                 if d.isFinite { self.duration = d }
+                NowPlayingHub.shared.pushThrottled(self)   // v178 心跳顺带报锁屏
             }
         }
     }
@@ -104,15 +254,18 @@ final class PlayerController: ObservableObject {
     func seek(_ t: Double) {
         player.seek(to: CMTime(seconds: max(0, t), preferredTimescale: 600))
         currentTime = t
+        NowPlayingHub.shared.push(self)   // v178 拖动同步
     }
-    func setRate(_ r: Float) { rate = r; player.rate = r }
+    func setRate(_ r: Float) { rate = r; player.rate = r; NowPlayingHub.shared.push(self) }   // v178 变速同步
 
     func saveProgress() {
         guard let id = currentID, let it = player.currentItem else { return }
         let t = CMTimeGetSeconds(it.currentTime())
         let d = CMTimeGetSeconds(it.duration)
         guard t.isFinite, d.isFinite, d > 3 else { return }
-        ProgressStore.set(id, t >= d - 1.5 ? 0 : t)
+        let done = t >= d - 1.5
+        ProgressStore.set(id, done ? 0 : t)
+        ProgressStore.setFrac(id, done ? 1 : t / d)   // v178 进度线分率
     }
 
     func observeEnd(_ onEnd: @escaping @MainActor () -> Void) {
@@ -133,7 +286,7 @@ final class PlayerController: ObservableObject {
     }
 
     func pause() { saveProgress(); player.pause(); playing = false }
-    func stop() { saveProgress(); player.pause(); player.replaceCurrentItem(with: nil); removeObs() }   // v172 内功: 离场连播完广播观察器一并摘净(原先只摘心跳, 广播块被 NotificationCenter 攥着陪葬)
+    func stop() { saveProgress(); player.pause(); player.replaceCurrentItem(with: nil); removeObs(); NowPlayingHub.shared.release(self) }   // v178 卸任交还锁屏卡   // v172 内功: 离场连播完广播观察器一并摘净(原先只摘心跳, 广播块被 NotificationCenter 攥着陪葬)
     func removeObs() { removeEnd(); removeTime() }
 }
 

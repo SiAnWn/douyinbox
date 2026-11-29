@@ -17,7 +17,7 @@ struct LibraryView: View {
     let kind: Int
     @EnvironmentObject var app: AppState
     @State private var search = ""
-    @State private var sort = 0   // 0 最新 1 名称 2 大小
+    @State private var sort = UserDefaults.standard.integer(forKey: "libSort")   // v178 排序持久: 0最新 1名称 2大小 3时长
     @State private var filterTags: Set<String> = []   // 多选筛选，任一命中
     @State private var shownLimit = 180   // 分批渲染，几万条也丝滑
     @State private var showNewTag = false
@@ -150,6 +150,9 @@ struct LibraryView: View {
         HStack(spacing: 20) {
             Text("已选 \(sel.count)").font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
+            Button {   // v178 全选: 当前筛选结果一锅端
+                for v in pool(kind) { sel.insert(v.id) }
+            } label: { Text("全选").font(.system(size: 13, weight: .semibold)) }
             Button {
                 for id in sel where !app.favorites.contains(id) { app.toggleFav(id) }
             } label: { Image(systemName: "star.fill") }
@@ -227,7 +230,7 @@ struct LibraryView: View {
             .onAppear { shownLimit = 180 }
             .onChange(of: search) { _ in shownLimit = 180 }
             .onChange(of: filterTags) { _ in shownLimit = 180 }
-            .onChange(of: sort) { _ in shownLimit = 180 }
+            .onChange(of: sort) { nv in shownLimit = 180; UserDefaults.standard.set(nv, forKey: "libSort") }   // v178 记档
             .alert("新建标签", isPresented: $showNewTag) {
                 TextField("标签名（12 字内）", text: $newTagName)
                 Button("取消", role: .cancel) { newTagName = "" }
@@ -316,6 +319,17 @@ struct LibraryView: View {
                                     }
                                     .overlay(alignment: .bottomTrailing) { ResBadge(v: v) }
                                     .overlay(alignment: .topTrailing) { DurBadge(v: v) }   // v171 时长右上角
+                                    .overlay(alignment: .bottom) {   // v178 看一半进度线: 橙细线贴封面底
+                                        GeometryReader { geo in
+                                            if let f = ProgressStore.frac(v.id), f > 0.02 {
+                                                Rectangle()
+                                                    .fill(Color.orange)
+                                                    .frame(width: geo.size.width * CGFloat(min(f, 1)), height: 3)
+                                                    .offset(y: geo.size.height - 3)
+                                            }
+                                        }
+                                        .allowsHitTesting(false)
+                                    }
                                     .overlay {   // v175 多选: 选中格压暗+中央橙勾
                                         if picked {
                                             ZStack {
