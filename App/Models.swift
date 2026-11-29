@@ -295,6 +295,21 @@ enum TagStore {
         save(d)
     }
 
+    // v1.10.164 标签改名: 登记簿与全部视频挂载点一次迁移, 撞名自动去重
+    static func tagRename(from: String, to: String) -> String {
+        var t = to.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.count > 12 { t = String(t.prefix(12)) }
+        guard !t.isEmpty, t != from else { return from }
+        var r = registry(); r.remove(from); r.insert(t); setRegistry(r)
+        var d = dict()
+        for (k, ts) in d where ts.contains(from) {
+            var seen = Set<String>()
+            d[k] = ts.map { $0 == from ? t : $0 }.filter { seen.insert($0).inserted }
+        }
+        save(d)
+        return t
+    }
+
     static func tags(_ id: String) -> [String] { dict()[id] ?? [] }
 
     static func toggle(_ id: String, _ tag: String) {

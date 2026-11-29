@@ -10,15 +10,34 @@ struct StashHubView: View {
     var body: some View {
         // v1.10.104 摘掉自带 NavigationStack: 现在挂在场栈里(push 目的地), 防双层套娃
         VStack(spacing: 0) {
-            Picker("", selection: $seg) {
-                Text("影").tag(0)
-                Text("剧").tag(1)
-                Text("音").tag(2)
-                Text("★").tag(3)      // 收藏: 用星避与 tab 名"藏"撞字
-                Text("私").tag(4)
+            // v1.10.164 分条瘦身(用户钦定): 主粮影/剧外露自制胶囊, 音/收藏/私密收进更多下拉;
+            // 藏身段激活时右钮亮橙挂段名(与场页 v68 三档胶囊同血统)
+            HStack(spacing: 10) {
+                Button { seg = 0 } label: { segCap("影", seg == 0) }
+                Button { seg = 1 } label: { segCap("剧", seg == 1) }
+                Spacer()
+                Menu {
+                    Button { seg = 0 } label: { menuRow("影片", seg == 0) }
+                    Button { seg = 1 } label: { menuRow("短剧", seg == 1) }
+                    Divider()
+                    Button { seg = 2 } label: { menuRow("音频", seg == 2) }
+                    Button { seg = 3 } label: { menuRow("收藏", seg == 3) }
+                    Button { seg = 4 } label: { menuRow("私密", seg == 4) }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(seg >= 2 ? backSegName : "更多")
+                            .font(.system(size: 15, weight: seg >= 2 ? .bold : .regular))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 10, weight: .bold))
+                            .rotationEffect(.degrees(seg >= 2 ? 180 : 0))
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Capsule().fill(seg >= 2 ? Color.orange.opacity(0.16)
+                                                        : Color.gray.opacity(0.12)))
+                    .foregroundStyle(seg >= 2 ? Color.orange : .primary)
+                }
             }
-            .pickerStyle(.segmented)
-            .padding([.horizontal], 14)
+            .padding(.horizontal, 14)
             .padding(.vertical, 8)
 
             Group {
@@ -34,6 +53,19 @@ struct StashHubView: View {
         }
         .navigationTitle("藏")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func segCap(_ name: String, _ on: Bool) -> some View {
+        Text(name).font(.system(size: 15, weight: on ? .bold : .regular))
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(Capsule().fill(on ? Color.orange.opacity(0.16) : Color.gray.opacity(0.12)))
+            .foregroundStyle(on ? Color.orange : .primary)
+    }
+    private func menuRow(_ name: String, _ on: Bool) -> some View {
+        HStack { Text(name); if on { Image(systemName: "checkmark") } }
+    }
+    private var backSegName: String {
+        switch seg { case 2: return "音"; case 3: return "★"; case 4: return "私"; default: return "更多" }
     }
 }
 

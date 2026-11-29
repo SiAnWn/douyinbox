@@ -49,6 +49,10 @@ struct LibraryView: View {
     private var favCount: Int { app.videos.count { app.favorites.contains($0.id) } }
     private var tagChips: [String] { TagStore.chips(ids: Set(app.videos.map { $0.id })) }
 
+    // v1.10.164 标签改名工单状态
+    @State private var renameTagFrom: String?
+    @State private var renameTagTo = ""
+
     private var navTitle: String {
         switch kind {
         case 2: return "音频"
@@ -76,13 +80,21 @@ struct LibraryView: View {
                     }
                     .contextMenu {
                         if !TagStore.suggestions.contains(t) {
+                            Button { renameTagFrom = t; renameTagTo = t } label: { Label("改名", systemImage: "pencil") }
                             Button(role: .destructive) {
                                 delTagCandidate = t
                             } label: { Label("删除这个标签", systemImage: "tag") }
                         }
                     }
                 }
-                chip("＋ 新建标签", on: false) { showNewTag = true }
+                // v1.10.164 新建标签改虚线胶囊(一眼是个按钮不是一块标签)
+                Button { showNewTag = true } label: {
+                    Text("＋ 新建标签").font(.footnote)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .foregroundStyle(.orange)
+                        .overlay(Capsule().strokeBorder(Color.orange.opacity(0.6),
+                                                        style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                }.buttonStyle(.plain)
                 if filterTags.count > 1 {
                     Text("（任一命中）").font(.caption2).foregroundStyle(.secondary)
                 }
@@ -154,6 +166,23 @@ struct LibraryView: View {
             } message: { t in
                 Text("「\(t)」将从标签库和所有视频上一起移除")
             }
+            // v1.10.164 标签改名: 登记簿+全部挂载点一次迁, 重名自动去重
+            .alert("改名标签", isPresented: Binding(get: { renameTagFrom != nil },
+                                                    set: { if !$0 { renameTagFrom = nil } })) {
+                TextField("新标签名（12 字内）", text: $renameTagTo)
+                Button("取消", role: .cancel) { renameTagTo = "" }
+                Button("改名") {
+                    if let f = renameTagFrom {
+                        let to = TagStore.tagRename(from: f, to: renameTagTo)
+                        if filterTags.contains(f) {
+                            filterTags.remove(f)
+                            if !to.isEmpty { filterTags.insert(to) }
+                        }
+                    }
+                    renameTagFrom = nil
+                    renameTagTo = ""
+                }
+            }
         }
     }
 
@@ -185,9 +214,20 @@ struct LibraryView: View {
                                                 .padding(4)
                                         }
                                     }
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    // v1.10.164 焕新: 体积压左下角黑胶囊, 分辨率读到即挂右下角
+                                    .overlay(alignment: .bottomLeading) {
+                                        Text(Naming.fmtSize(v.size))
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 5).padding(.vertical, 2)
+                                            .background(Capsule().fill(.black.opacity(0.55)))
+                                            .padding(5)
+                                    }
+                                    .overlay(alignment: .bottomTrailing) { ResBadge(v: v) }
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
                                 Text(v.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(.primary)
-                                SizeLine(v: v)
                             }
                         }
                         .buttonStyle(.plain)
@@ -430,6 +470,25 @@ final class ResCache {
     }
 }
 
+
+// v1.10.164 分辨率角标图上版: task 挂恒渲染 Text(v47 铁律: 空视图装死), 未读到 opacity 藏形
+struct ResBadge: View {
+    let v: VideoItem
+    @State private var res = ""
+    var body: some View {
+        Text(res)
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(Capsule().fill(.black.opacity(0.55)))
+            .padding(5)
+            .opacity(res.isEmpty ? 0 : 1)
+            .task(id: v.url) {
+                if res.isEmpty { res = await ResCache.shared.tag(v.url) }
+                else if v.isAudio { res = "" }
+            }
+    }
+}
 
 // 大小·分辨率合一行: 大小永远在, 分辨率读到即追加(单视图单 task, 无嵌套可疑结构)
 struct SizeLine: View {
