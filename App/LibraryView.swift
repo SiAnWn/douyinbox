@@ -502,8 +502,9 @@ final class DurCache {
         if let t = inflight[url] { return await t.value }
         let t = Task.detached(priority: .utility) { () -> String in
             let asset = AVURLAsset(url: url)
-            guard let d = try? await asset.load(.duration), d.valid, !d.indefinite, d.seconds.isFinite, d.seconds > 0.5 else { return "" }
-            let s = Int(d.seconds.rounded())
+            let sec = CMTimeGetSeconds(d)
+            guard sec.isFinite, sec > 0.5 else { return "" }
+            let s = Int(sec.rounded())
             if s >= 3600 { return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60) }
             return String(format: "%d:%02d", s / 60, s % 60)
         }
