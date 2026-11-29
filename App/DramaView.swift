@@ -178,11 +178,11 @@ struct DramaEpisodes: View {
                         .background(Capsule().fill(Color.orange))
                     Text(series.name)
                         .font(.system(size: 22, weight: .heavy))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.white)   // v175 暗色审计: 英雄区恒为深帽檐衬底, 旧 .primary 浅色模式=黑字压黑底
                         .lineLimit(2)
                     Text(heroMetaLine)
                         .font(.system(size: 13))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.white.opacity(0.72))   // v175 同上
                         .lineLimit(2)
                 }
                 .padding(.top, 26)

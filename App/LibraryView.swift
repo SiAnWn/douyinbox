@@ -23,6 +23,12 @@ struct LibraryView: View {
     @State private var showNewTag = false
     @State private var newTagName = ""
     @State private var delTagCandidate: String?
+    // v1.10.175 多选管理: 工具条开门, 点卡勾选, 底栏批量收藏/打标签/删除
+    @State private var selMode = false
+    @State private var sel: Set<String> = []
+    @State private var batchTagShow = false
+    @State private var batchTagName = ""
+    @State private var batchDelShow = false
     private let cols = [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())]
 
     private func pool(_ kind: Int) -> [VideoItem] {
@@ -115,6 +121,29 @@ struct LibraryView: View {
         }.buttonStyle(.plain)
     }
 
+    // v1.10.175 多选底栏: 毛玻璃胶囊, 收藏只增不减, 删除连击确认
+    private var selBar: some View {
+        HStack(spacing: 20) {
+            Text("已选 \(sel.count)").font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.primary)
+            Button {
+                for id in sel where !app.favorites.contains(id) { app.toggleFav(id) }
+            } label: { Image(systemName: "star.fill") }
+            Button { batchTagName = ""; batchTagShow = true } label: { Image(systemName: "tag.fill") }
+            Button { batchDelShow = true } label: { Image(systemName: "trash") }
+                .foregroundStyle(.red)
+            Button { sel.removeAll() } label: { Image(systemName: "xmark.circle.fill") }
+                .foregroundStyle(.secondary)
+        }
+        .font(.system(size: 17))
+        .foregroundStyle(.orange)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 22).padding(.vertical, 12)
+        .background(Capsule().fill(.regularMaterial))
+        .overlay(Capsule().strokeBorder(Color.orange.opacity(0.30), lineWidth: 1))
+        .padding(.bottom, 8)
+    }
+
     var body: some View {
         Group {
             VStack(spacing: 0) {
@@ -125,16 +154,45 @@ struct LibraryView: View {
                 if kind == 0 { chipRow }   // 标签是视频的事, 音/藏页不摆
 
                 fileGrid(kind)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if selMode && !sel.isEmpty { selBar }   // v175 多选底栏
+                    }
             }
             .navigationTitle(navTitle)
             .searchable(text: $search, prompt: "搜索")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        withAnimation(.snappy) { selMode.toggle() }
+                        if !selMode { sel.removeAll() }
+                    } label: {
+                        Image(systemName: selMode ? "checkmark.circle.fill" : "checkmark.circle")
+                            .foregroundStyle(selMode ? Color.orange : Color.primary)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("最新") { sort = 0 }
                         Button("名称") { sort = 1 }
                         Button("大小") { sort = 2 }
                     } label: { Image(systemName: "arrow.up.arrow.down") }
+                }
+            }
+            .alert("给选中的 \(sel.count) 个打标签", isPresented: $batchTagShow) {
+                TextField("标签名（12 字内）", text: $batchTagName)
+                Button("取消", role: .cancel) { batchTagName = "" }
+                Button("打上") {
+                    let t = TagStore.createTag(batchTagName)
+                    batchTagName = ""
+                    if !t.isEmpty { TagStore.batchAdd(Array(sel), t) }
+                }
+            }
+            .alert("删除选中的 \(sel.count) 个？", isPresented: $batchDelShow) {
+                Button("取消", role: .cancel) {}
+                Button("删除", role: .destructive) {
+                    for v in app.videos.filter({ sel.contains($0.id) }) { app.deleteVideo(v) }
+                    sel.removeAll()
+                    selMode = false
                 }
             }
             .refreshable { await app.refreshAsync() }
@@ -196,7 +254,11 @@ struct LibraryView: View {
             ScrollView {
                 LazyVGrid(columns: cols, spacing: 10) {
                     ForEach(page) { v in
-                        Button { app.playInPlace(v) } label: {
+                        Button {
+                            if selMode {
+                                if sel.contains(v.id) { sel.remove(v.id) } else { sel.insert(v.id) }
+                            } else { app.playInPlace(v) }
+                        } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 RowCover(v: v)
                                     .overlay(alignment: .topLeading) {
@@ -225,9 +287,20 @@ struct LibraryView: View {
                                     }
                                     .overlay(alignment: .bottomTrailing) { ResBadge(v: v) }
                                     .overlay(alignment: .topTrailing) { DurBadge(v: v) }   // v171 时长右上角
+                                    .overlay {   // v175 多选: 选中格压暗+中央橙勾
+                                        if selMode && sel.contains(v.id) {
+                                            ZStack {
+                                                Color.black.opacity(0.30)
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.system(size: 30, weight: .semibold))
+                                                    .foregroundStyle(.white, Color.orange)
+                                            }
+                                        }
+                                    }
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)   // v175 选中描橙边
+                                        .strokeBorder(selMode && sel.contains(v.id) ? Color.orange : Color.primary.opacity(0.06),
+                                                      lineWidth: selMode && sel.contains(v.id) ? 2.5 : 0.5))
                                 Text(Naming.beautify(v.title)).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(.primary)   // v171 美容名
                             }
                         }

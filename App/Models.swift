@@ -345,6 +345,19 @@ enum TagStore {
         var r = registry(); r.formUnion(t); setRegistry(r)
     }
 
+    // v1.10.175 批量打标签: 选中集合一次事务挂同名标签(已在的不重挂)
+    static func batchAdd(_ ids: [String], _ tag: String) {
+        guard !ids.isEmpty, !tag.isEmpty else { return }
+        var d = dict()
+        for id in ids {
+            var t = d[id] ?? []
+            if !t.contains(tag) { t.append(tag) }
+            d[id] = t
+        }
+        save(d)
+        var r = registry(); r.insert(tag); setRegistry(r)
+    }
+
     // 库页顶部筛选：登记过的 + 实际在用的，全部可见
     static func chips(ids: Set<String>) -> [String] {
         var set = registry()
