@@ -474,6 +474,8 @@ struct ShelfGrid<Destination: View>: View {
                 .font(.system(size: 11, weight: .semibold))
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
+                // v1.10.166 等高铁律: 标题槽钉双行位, 长名压省略短名留白, 卡片再不被顶高
+                .frame(height: 29, alignment: .top)
         }
     }
 }

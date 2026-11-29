@@ -1308,6 +1308,7 @@ private struct Grid2Cards: View {
                             }
                         Text(s.title).font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.primary).lineLimit(2)
+                            .frame(height: 31, alignment: .top)   // v166 等高铁律
                         Text(hgGridSub(s)).font(.system(size: 10))
                             .foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -1369,6 +1370,7 @@ struct Grid2Lite: View {
                             }
                         Text(c.title).font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.primary).lineLimit(2)
+                            .frame(height: 31, alignment: .top)   // v166 等高铁律
                         Text(c.sub).font(.system(size: 10))
                             .foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -1801,6 +1803,7 @@ struct GridRankCards: View {
                         Text(it.title)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.primary).lineLimit(2)
+                            .frame(height: 29, alignment: .top)   // v166 等高铁律
                         let sub = (it.episodeCount > 0 ? "全" + String(it.episodeCount) + "集" : "") +
                                  (it.score.isEmpty ? "" : (it.episodeCount > 0 ? " · " : "") + it.score)
                         if !sub.isEmpty {
