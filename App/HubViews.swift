@@ -10,12 +10,11 @@ struct StashHubView: View {
     var body: some View {
         // v1.10.104 摘掉自带 NavigationStack: 现在挂在场栈里(push 目的地), 防双层套娃
         VStack(spacing: 0) {
-            // v1.10.164 分条瘦身(用户钦定): 主粮影/剧外露自制胶囊, 音/收藏/私密收进更多下拉;
-            // 藏身段激活时右钮亮橙挂段名(与场页 v68 三档胶囊同血统)
-            HStack(spacing: 10) {
-                Button { seg = 0 } label: { segCap("影", seg == 0) }
-                Button { seg = 1 } label: { segCap("剧", seg == 1) }
-                Spacer()
+            // v1.10.165 分栏大字化(用户"164 两格挤左边不够大气"): 影/剧各占半屏 18 大字
+            // + 橙下划线; 更多缩成右端小圆钮, 配角段激活时圆钮变橙底白字段名一点即切
+            HStack(spacing: 0) {
+                bigTab("影", 0)
+                bigTab("剧", 1)
                 Menu {
                     Button { seg = 0 } label: { menuRow("影片", seg == 0) }
                     Button { seg = 1 } label: { menuRow("短剧", seg == 1) }
@@ -24,21 +23,24 @@ struct StashHubView: View {
                     Button { seg = 3 } label: { menuRow("收藏", seg == 3) }
                     Button { seg = 4 } label: { menuRow("私密", seg == 4) }
                 } label: {
-                    HStack(spacing: 4) {
-                        Text(seg >= 2 ? backSegName : "更多")
-                            .font(.system(size: 15, weight: seg >= 2 ? .bold : .regular))
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 10, weight: .bold))
-                            .rotationEffect(.degrees(seg >= 2 ? 180 : 0))
+                    ZStack {
+                        Circle()
+                            .fill(seg >= 2 ? Color.orange : Color.gray.opacity(0.14))
+                            .frame(width: 34, height: 34)
+                        if seg >= 2 {
+                            Text(backSegName).font(.system(size: 14, weight: .heavy))
+                                .foregroundStyle(.white)
+                        } else {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 8)
-                    .background(Capsule().fill(seg >= 2 ? Color.orange.opacity(0.16)
-                                                        : Color.gray.opacity(0.12)))
-                    .foregroundStyle(seg >= 2 ? Color.orange : .primary)
                 }
+                .padding(.trailing, 14)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 2)
 
             Group {
                 switch seg {
@@ -55,11 +57,19 @@ struct StashHubView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func segCap(_ name: String, _ on: Bool) -> some View {
-        Text(name).font(.system(size: 15, weight: on ? .bold : .regular))
-            .padding(.horizontal, 16).padding(.vertical, 8)
-            .background(Capsule().fill(on ? Color.orange.opacity(0.16) : Color.gray.opacity(0.12)))
-            .foregroundStyle(on ? Color.orange : .primary)
+    // 半屏大字档: 选中=黑体大字+橙下划线, 未选=灰字无杠(小红书/红果大分栏语系)
+    private func bigTab(_ name: String, _ tag: Int) -> some View {
+        Button { seg = tag } label: {
+            VStack(spacing: 7) {
+                Text(name).font(.system(size: 18, weight: seg == tag ? .bold : .medium))
+                    .foregroundStyle(seg == tag ? Color.primary : Color.secondary)
+                Capsule()
+                    .fill(seg == tag ? Color.orange : Color.clear)
+                    .frame(width: 22, height: 3)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
     private func menuRow(_ name: String, _ on: Bool) -> some View {
         HStack { Text(name); if on { Image(systemName: "checkmark") } }
