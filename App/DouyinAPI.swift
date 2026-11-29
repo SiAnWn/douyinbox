@@ -168,6 +168,63 @@ enum Naming {
     static func fmtSize(_ b: Int) -> String {
         b > 0 ? String(format: "%.1f MB", Double(b) / 1048576.0) : "大小未知"
     }
+    // v1.10.171 展示美容: 只改显示不动真文件名(改名/搜索/查重走原名)
+    // ①删画质尾巴(角标已展示) ②20开头12~15位时间戳→MM-DD HH:MM ③中文头+随机码尾→留头
+    nonisolated static func beautify(_ raw: String) -> String {
+        var t = raw
+        if t.count > 90 { t = String(t.prefix(90)) }
+        // ① 画质后缀
+        if let r = try? NSRegularExpression(pattern: #"[ _\-]*(1080|720|968|1440|2160|480|540|576|360|240)([ _\-]*(P|p|超清|高清|标清|最高画质))?[ _\-]*$"#) {
+            let rng = NSRange(t.startIndex..., in: t)
+            if let m = r.firstMatch(in: t, options: [], range: rng),
+               let rr = Range(m.range, in: t), rr.lowerBound != t.startIndex {
+                t = String(t[..<rr.lowerBound])
+            }
+        }
+        // ② 时间戳段
+        if let r = try? NSRegularExpression(pattern: #"20\d{10,13}"#) {
+            let rng = NSRange(t.startIndex..., in: t)
+            if let m = r.firstMatch(in: t, options: [], range: rng),
+               let rr = Range(m.range, in: t) {
+                let digits = String(t[rr])
+                let mo = digits.dropFirst(4).prefix(2), dd = digits.dropFirst(6).prefix(2)
+                let hh = digits.dropFirst(8).prefix(2), mi = digits.dropFirst(10).prefix(2)
+                let moi = Int(mo) ?? 99, ddi = Int(dd) ?? 99, hhi = Int(hh) ?? 99, mii = Int(mi) ?? 99
+                if moi >= 1, moi <= 12, ddi >= 1, ddi <= 31, hhi <= 23, mii <= 59 {
+                    let stamp = mo + "-" + dd + " " + hh + ":" + mi
+                    let cut = CharacterSet(charactersIn: " _-·")
+                    let head = String(t[..<rr.lowerBound]).trimmingCharacters(in: cut)
+                    let tail = String(t[rr.upperBound...]).trimmingCharacters(in: cut)
+                    var parts: [String] = []
+                    if !head.isEmpty {
+                        if head.count > 7 && head.allSatisfy({ $0.isNumber }) {
+                            parts.append(String(head.prefix(4)) + "…")
+                        } else { parts.append(head) }
+                    }
+                    parts.append(stamp)
+                    if !tail.isEmpty && tail.count <= 12 { parts.append(tail) }
+                    t = parts.joined(separator: " · ")
+                }
+            }
+        }
+        // ③ 随机码尾巴(头含中文才敢砍)
+        if let r = try? NSRegularExpression(pattern: #"[ _\-][a-z0-9]{8,}$"#) {
+            let rng = NSRange(t.startIndex..., in: t)
+            if let m = r.firstMatch(in: t, options: [], range: rng),
+               let rr = Range(m.range, in: t) {
+                let head = String(t[..<rr.lowerBound]).trimmingCharacters(in: CharacterSet(charactersIn: " _-·"))
+                if !head.isEmpty && Naming.hasCJK(head) { t = head }
+            }
+        }
+        let cleaned = t.trimmingCharacters(in: CharacterSet(charactersIn: " _-·"))
+        return cleaned.isEmpty ? raw : cleaned
+    }
+    nonisolated private static func hasCJK(_ s: String) -> Bool {
+        for u in s.unicodeScalars where (0x4E00...0x9FFF).contains(u.value)
+            || (0x3000...0x303F).contains(u.value) || (0xFF00...0xFFEF).contains(u.value) { return true }
+        return false
+    }
+
     static func epName(num: Int, title: String) -> String {
         let c = sanitize(title)
         var base = String(format: "%02d_", num) + c

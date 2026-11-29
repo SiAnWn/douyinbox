@@ -28,7 +28,7 @@ struct TagEditor: View {
                                 Spacer()
                                 Image(systemName: chosen.contains(t) ? "checkmark.circle.fill" : "circle")
                                     .font(.title3)
-                                    .foregroundStyle(chosen.contains(t) ? Color.accentColor : Color.secondary)
+                                    .foregroundStyle(chosen.contains(t) ? Color.orange : Color.secondary)   // v171 橙档统一
                             }
                         }
                         .foregroundStyle(.primary)

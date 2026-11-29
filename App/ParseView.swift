@@ -289,8 +289,8 @@ struct ParseView: View {
                                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(v.title).font(.system(size: 13, weight: .semibold))
-                                    .lineLimit(1).foregroundStyle(.primary)
+                                Text(Naming.beautify(v.title)).font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1).foregroundStyle(.primary)   // v171 美容名
                                 Text(Naming.fmtSize(v.size) + " · 入库 " + ParseView.dayStr(v.modDate))
                                     .font(.caption).foregroundStyle(.secondary)
                             }

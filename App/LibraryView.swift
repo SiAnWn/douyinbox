@@ -108,7 +108,7 @@ struct LibraryView: View {
         Button(action: action) {
             Text(text).font(.footnote)
                 .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(on ? Color.accentColor
+                .background(on ? Color.orange   // v171 橙档统一: 蓝标签与全盒橙语言打架
                                : Color(UIColor.tertiarySystemFill))   // 浅色/深色模式都清晰
                 .foregroundStyle(on ? Color.white : Color.primary)
                 .clipShape(Capsule())
@@ -224,10 +224,11 @@ struct LibraryView: View {
                                             .padding(5)
                                     }
                                     .overlay(alignment: .bottomTrailing) { ResBadge(v: v) }
+                                    .overlay(alignment: .topTrailing) { DurBadge(v: v) }   // v171 时长右上角
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
                                         .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
-                                Text(v.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(.primary)
+                                Text(Naming.beautify(v.title)).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(.primary)   // v171 美容名
                             }
                         }
                         .buttonStyle(.plain)
@@ -486,6 +487,46 @@ struct ResBadge: View {
             .task(id: v.url) {
                 if res.isEmpty { res = await ResCache.shared.tag(v.url) }
                 else if v.isAudio { res = "" }
+            }
+    }
+}
+
+// v1.10.171 时长角标: ResCache 同款骨架(memo+inflight, 后台只解析 moov 时长)
+@MainActor
+final class DurCache {
+    static let shared = DurCache()
+    private var memo: [URL: String] = [:]
+    private var inflight: [URL: Task<String, Never>] = [:]
+    func dur(_ url: URL) async -> String {
+        if let s = memo[url] { return s }
+        if let t = inflight[url] { return await t.value }
+        let t = Task.detached(priority: .utility) { () -> String in
+            let asset = AVURLAsset(url: url)
+            guard let d = try? await asset.load(.duration), d.isFinite, d.seconds > 0.5 else { return "" }
+            let s = Int(d.seconds.rounded())
+            if s >= 3600 { return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60) }
+            return String(format: "%d:%02d", s / 60, s % 60)
+        }
+        inflight[url] = t
+        let r = await t.value
+        memo[url] = r
+        inflight[url] = nil
+        return r
+    }
+}
+struct DurBadge: View {
+    let v: VideoItem
+    @State private var dur = ""
+    var body: some View {
+        Text(dur)
+            .font(.system(size: 9, weight: .semibold)).monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(Capsule().fill(.black.opacity(0.55)))
+            .padding(5)
+            .opacity(dur.isEmpty ? 0 : 1)   // v47 铁律: 恒渲染件挂 task, 没读到只藏形
+            .task(id: v.url) {
+                if dur.isEmpty { dur = await DurCache.shared.dur(v.url) }
             }
     }
 }
