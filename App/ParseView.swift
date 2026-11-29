@@ -21,39 +21,107 @@ struct ParseView: View {
     @State private var quota = Quota.zero
     @State private var saveTarget = UserDefaults.standard.integer(forKey: "saveTarget")   // 0库 1私密 2短剧
     @State private var savedLink = ""
+    // v1.10.169 拾页三修 state: 短剧在看扫描 / 散件视频缓存 / 全容器实扫占用 / 续播发车
+    @State private var seriesScans: [RecentDrama] = []
+    @State private var singleVids: [VideoItem] = []
+    @State private var storageBytes: Int64 = -1
+    @State private var playNow: ResumePlay?
     @FocusState private var linkFocused: Bool
 
     private var engine: Engine { EngineStore.current }
 
-    // v1.10.156 拾页英雄化改造: 投币口仪式感 + 最近投喂续投 + 引擎用量收底 (纯 UI 不动解析逻辑)
+    // v1.10.169 在看档案条目: 后台扫文件夹+ProgressStore 得续播位(真·接着看), 不再要求有 sid
     private struct RecentDrama: Identifiable {
+        let id: String          // 文件夹路径
         let sid: String
         let name: String
         let cover: URL?
-        var id: String { sid }
+        let url: URL
+        let eps: Int
+        let watch: Int
+        let resumeIdx: Int
+        let date: Date
     }
-    private func folderMTime(_ u: URL) -> Date {
-        let v = try? u.resourceValues(forKeys: [.contentModificationDateKey])
-        return v?.contentModificationDate ?? Date.distantPast
+    private struct ResumePlay: Identifiable {
+        let videos: [VideoItem]
+        let start: Int
+        var id: String { videos.isEmpty ? "empty" : videos[min(max(start, 0), videos.count - 1)].id }
     }
-    // 已入库短剧按文件夹改动时间取最新 9 部, 需剧信息.json 有 sid 才能续投到场页详情
-    private var recentDramas: [RecentDrama] {
-        let sorted = app.dramaSeries.sorted { folderMTime($0.url) > folderMTime($1.url) }
+    private enum RecentEntry: Identifiable {
+        case video(VideoItem)
+        case drama(RecentDrama)
+        var id: String {
+            switch self {
+            case .video(let v): return v.id
+            case .drama(let d): return d.id
+            }
+        }
+    }
+    // 后台线程扫: 每剧文件夹 → 集表+已看数+续播位(在看半截优先, 看完让位下一集)
+    nonisolated private static func buildSeriesScans(_ seriesList: [Series]) -> [RecentDrama] {
+        let sorted = seriesList
+            .map { ($0, (try? $0.url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date.distantPast) }
+            .sorted { $0.1 > $1.1 }
         var out: [RecentDrama] = []
-        for d in sorted where out.count < 9 {
-            guard let m = SeriesMetaStore.load(d.url), !m.sid.isEmpty else { continue }
-            out.append(RecentDrama(sid: m.sid, name: d.name, cover: d.cover))
+        for (d, mtime) in sorted.prefix(40) {
+            let evs = Library.videos(in: d.url, numeric: true)
+            if evs.isEmpty { continue }
+            var watched = 0, partial = -1, lastDone = -1
+            for (i, v) in evs.enumerated() where i < 400 {
+                if ProgressStore.has(v.id) {
+                    watched += 1
+                    if ProgressStore.get(v.id) > 2 { partial = i } else { lastDone = i }
+                }
+            }
+            let resume = partial >= 0 ? partial
+                : (lastDone >= 0 ? min(lastDone + 1, evs.count - 1) : 0)
+            out.append(RecentDrama(id: d.url.path, sid: SeriesMetaStore.load(d.url)?.sid ?? "",
+                                   name: d.name, cover: d.cover, url: d.url,
+                                   eps: evs.count, watch: watched, resumeIdx: resume, date: mtime))
         }
         return out
+    }
+    nonisolated private static func scanStorage() -> Int64 {
+        var total: Int64 = 0
+        if let en = FileManager.default.enumerator(at: SavePaths.docs,
+                                                   includingPropertiesForKeys: [.fileSizeKey],
+                                                   options: [.skipsHiddenFiles]) {
+            for case let u as URL in en {
+                total += Int64((try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+            }
+        }
+        return total
+    }
+    private var scanKey: Int { (app.dramaSeries.count &* 1_000_003) ^ app.videos.count }
+    // 接着看=只列真看过的
+    private var keepWatching: [RecentDrama] {
+        Array(seriesScans.filter { $0.watch > 0 }.prefix(9))
+    }
+    // 最近入库=散件短视频与短剧整剧按时间混排六条
+    private var recentPicks: [RecentEntry] {
+        var merged: [(Date, RecentEntry)] = []
+        for v in singleVids { merged.append((v.modDate, .video(v))) }
+        for d in seriesScans { merged.append((d.date, .drama(d))) }
+        merged.sort { $0.0 > $1.0 }
+        return Array(merged.prefix(6).map { $0.1 })
+    }
+    private func resumePlay(_ d: RecentDrama, fromStart: Bool = false) {
+        Task {
+            let evs = await Task.detached(priority: .userInitiated) {
+                Library.videos(in: d.url, numeric: true)
+            }.value
+            guard !evs.isEmpty else { return }
+            playNow = ResumePlay(videos: evs, start: fromStart ? 0 : min(d.resumeIdx, evs.count - 1))
+        }
     }
     // v1.10.167 统计三卡(C骨): 家底一眼清, 数据全走现成字段零新扫描
     private var statsRow: some View {
         let vids = app.videos.filter { !$0.isAudio }
-        let bytes = vids.reduce(0) { $0 + $1.size }
+        // v1.10.169 占用=Documents 全树实扫(短剧大山终于算进来了), 后台出数前先挂"扫描中"
         let cells: [(String, String)] = [
             ("\(vids.count)", "视频"),
             ("\(app.dramaSeries.count)", "短剧"),
-            (ParseView.fmtTotalGB(bytes), "占用"),
+            (storageBytes < 0 ? "…" : ParseView.fmtTotalGB(Int(storageBytes)), "占用"),
         ]
         return HStack(spacing: 10) {
             ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
@@ -139,23 +207,36 @@ struct ParseView: View {
             Text("接着看").font(.subheadline.weight(.semibold))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(recentDramas) { d in
-                        Button {
-                            app.selection = .theater
-                            TheaterNav.shared.go(HgWant(sid: d.sid, title: d.name), "recent")
-                        } label: {
+                    ForEach(keepWatching) { d in
+                        Button { resumePlay(d) } label: {   // v169 一戳=从中断集接着播(全屏连播)
                             VStack(alignment: .leading, spacing: 5) {
                                 Color.clear
                                     .frame(width: 92, height: 130)
                                     .overlay {
                                         if let c = d.cover { Thumb(url: c) } else { Color(white: 0.15) }
                                     }
+                                    .overlay(alignment: .bottomTrailing) {
+                                        Image(systemName: "play.circle.fill")
+                                            .font(.system(size: 16)).foregroundStyle(.white)
+                                            .shadow(radius: 3).padding(5)
+                                    }
                                     .clipped()
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 Text(d.name).font(.system(size: 11, weight: .semibold))
                                     .lineLimit(1).frame(width: 92)
+                                Text("已看 \(d.watch)/\(d.eps) 集")
+                                    .font(.system(size: 9)).foregroundStyle(.secondary).frame(width: 92)
                             }
                         }.buttonStyle(.plain)
+                        .contextMenu {
+                            Button { resumePlay(d, fromStart: true) } label: { Label("从头观看", systemImage: "play.from.start") }
+                            if !d.sid.isEmpty {
+                                Button {
+                                    app.selection = .theater
+                                    TheaterNav.shared.go(HgWant(sid: d.sid, title: d.name), "recent")
+                                } label: { Label("去剧场详情", systemImage: "theatermasks") }
+                            }
+                        }
                     }
                 }
             }
@@ -166,31 +247,50 @@ struct ParseView: View {
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
         .shadow(color: Color.black.opacity(0.05), radius: 9, y: 3)   // v159 卡片离地半寸
     }
-    // v1.10.167 最近入库横卡列(C骨): 最新 5 条一戳即映
-    private var recentIn: [VideoItem] {
-        Array(app.videos.filter { !$0.isAudio }
-            .sorted { $0.modDate > $1.modDate }.prefix(5))
-    }
+    // v1.10.169 横卡列改走 recentPicks 混排(散件短视频+短剧整剧)
     private var recentInRow: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("最近入库").font(.subheadline.weight(.semibold))
             VStack(spacing: 10) {
-                ForEach(recentIn) { v in
+                ForEach(recentPicks) { item in
                     HStack(spacing: 12) {
-                        Color.clear
-                            .frame(width: 58, height: 78)
-                            .overlay { Thumb(url: v.url) }
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(v.title).font(.system(size: 13, weight: .semibold))
-                                .lineLimit(1).foregroundStyle(.primary)
-                            Text(Naming.fmtSize(v.size) + " · " + ParseView.dayStr(v.modDate))
-                                .font(.caption).foregroundStyle(.secondary)
+                        switch item {
+                        case .video(let v):
+                            Color.clear
+                                .frame(width: 58, height: 78)
+                                .overlay { Thumb(url: v.url) }
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(v.title).font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1).foregroundStyle(.primary)
+                                Text(Naming.fmtSize(v.size) + " · 入库 " + ParseView.dayStr(v.modDate))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        case .drama(let d):
+                            Color.clear
+                                .frame(width: 58, height: 78)
+                                .overlay {
+                                    if let c = d.cover { Thumb(url: c) } else { Color(white: 0.15) }
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(d.name).font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1).foregroundStyle(.primary)
+                                Text("共 \(d.eps) 集 · 已看 \(d.watch) 集 · 更新 " + ParseView.dayStr(d.date))
+                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
                         }
                         Spacer(minLength: 6)
-                        Button { app.playInPlace(v) } label: {
+                        Button {
+                            switch item {
+                            case .video(let v): app.playInPlace(v)
+                            case .drama(let d): resumePlay(d)
+                            }
+                        } label: {
                             Image(systemName: "play.fill")
                                 .font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
                                 .frame(width: 38, height: 38)
@@ -223,8 +323,8 @@ struct ParseView: View {
                 VStack(alignment: .leading, spacing: 18) {   // v1.10.167 C+A 混血: 仪表盘开场
                     statsRow
                     heroCard
-                    if !recentDramas.isEmpty { recentStrip }
-                    if !recentIn.isEmpty { recentInRow }
+                    if !keepWatching.isEmpty { recentStrip }   // v169 真接着看: 只列看过的
+                    if !recentPicks.isEmpty { recentInRow }    // v169 最近入库: 短视频+短剧混排
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
@@ -250,6 +350,9 @@ struct ParseView: View {
                              onPickImages: { Task { await saveImages(res) } })
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .fullScreenCover(item: $playNow) { r in
+                EpisodePlayer(items: r.videos, start: r.start).environmentObject(app)
+            }
             .fullScreenCover(item: $mix) { m in
                 BatchSheet(mix: m).environmentObject(app)
             }
@@ -262,6 +365,17 @@ struct ParseView: View {
                 Task { await doParse(link: l) }
             }
             .onAppear { refreshQuota(); autoFillAndParse(); consumeHgWant() }
+            // v1.10.169 后台扫描自填: 剧在看/散件缓存/全树占用 (入库或删库数量一变即自动重扫)
+            .task(id: scanKey) {
+                let s = app.dramaSeries
+                let v = app.videos
+                let scans = await Task.detached(priority: .userInitiated) { ParseView.buildSeriesScans(s) }.value
+                let bytes = await Task.detached(priority: .utility) { ParseView.scanStorage() }.value
+                let dirs = Set(s.map { $0.url })
+                seriesScans = scans
+                singleVids = v.filter { !$0.isAudio && !dirs.contains($0.url.deletingLastPathComponent()) }
+                storageBytes = bytes
+            }
         .onChange(of: app.hgWant?.sid) { _ in consumeHgWant() }
             .onChange(of: scenePhase) { _ in
                 if scenePhase == .active { autoFillAndParse() }
