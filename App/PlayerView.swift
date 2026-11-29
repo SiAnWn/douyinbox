@@ -128,17 +128,17 @@ final class NowPlayingHub {
         wired = true
         let cc = MPRemoteCommandCenter.shared()
         cc.playCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
-            guard let o = self?.owner else { return .playbackNotActive }
+            guard let o = self?.owner else { return .commandFailed }
             o.player.play(); o.playing = true
             return .success
         }
         cc.pauseCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
-            guard let o = self?.owner else { return .playbackNotActive }
+            guard let o = self?.owner else { return .commandFailed }
             o.player.pause(); o.playing = false
             return .success
         }
         cc.togglePlayPauseCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
-            guard let o = self?.owner else { return .playbackNotActive }
+            guard let o = self?.owner else { return .commandFailed }
             o.togglePlay()
             return .success
         }
@@ -149,13 +149,13 @@ final class NowPlayingHub {
         }
         cc.skipForwardCommand.preferredIntervals = [30]
         cc.skipForwardCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
-            guard let o = self?.owner else { return .playbackNotActive }
+            guard let o = self?.owner else { return .commandFailed }
             o.seek(min(o.currentTime + 30, max(o.duration - 1, 0)))
             return .success
         }
         cc.skipBackwardCommand.preferredIntervals = [15]
         cc.skipBackwardCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
-            guard let o = self?.owner else { return .playbackNotActive }
+            guard let o = self?.owner else { return .commandFailed }
             o.seek(max(o.currentTime - 15, 0))
             return .success
         }
