@@ -112,7 +112,8 @@ final class NowPlayingHub {
             gen.appliesPreferredTrackTransform = true
             gen.maximumSize = CGSize(width: 600, height: 600)
             guard let cg = try? gen.copyCGImage(at: .zero, actualTime: nil) else { return }
-            let art = MPMediaItemArtwork(rootSize: CGSize(width: 600, height: 600), image: UIImage(cgImage: cg))
+            let img = UIImage(cgImage: cg)
+            let art = MPMediaItemArtwork(boundsSize: img.size) { _ in img }
             Task { @MainActor in
                 let h = NowPlayingHub.shared
                 if h.artMemo[url] == nil { h.artMemo[url] = art }
@@ -126,40 +127,40 @@ final class NowPlayingHub {
         if wired { return }
         wired = true
         let cc = MPRemoteCommandCenter.shared()
-        cc.playCommand.handler = { [weak self] _ in
+        cc.playCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
             guard let o = self?.owner else { return .noPlayingApplication }
             o.player.play(); o.playing = true
             return .success
         }
-        cc.pauseCommand.handler = { [weak self] _ in
+        cc.pauseCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
             guard let o = self?.owner else { return .noPlayingApplication }
             o.player.pause(); o.playing = false
             return .success
         }
-        cc.togglePlayPauseCommand.handler = { [weak self] _ in
+        cc.togglePlayPauseCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
             guard let o = self?.owner else { return .noPlayingApplication }
             o.togglePlay()
             return .success
         }
-        cc.changePlaybackPositionCommand.handler = { [weak self] e in
+        cc.changePlaybackPositionCommand.addTarget { [weak self] (e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
             guard let o = self?.owner, let ev = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             o.seek(ev.positionTime)
             return .success
         }
         cc.skipForwardCommand.preferredIntervals = [30]
-        cc.skipForwardCommand.handler = { [weak self] _ in
+        cc.skipForwardCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
             guard let o = self?.owner else { return .noPlayingApplication }
             o.seek(min(o.currentTime + 30, max(o.duration - 1, 0)))
             return .success
         }
         cc.skipBackwardCommand.preferredIntervals = [15]
-        cc.skipBackwardCommand.handler = { [weak self] _ in
+        cc.skipBackwardCommand.addTarget { [weak self] (_: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
             guard let o = self?.owner else { return .noPlayingApplication }
             o.seek(max(o.currentTime - 15, 0))
             return .success
         }
         cc.changePlaybackRateCommand.supportedPlaybackRates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
-        cc.changePlaybackRateCommand.handler = { [weak self] e in
+        cc.changePlaybackRateCommand.addTarget { [weak self] (e: MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus in
             guard let o = self?.owner, let ev = e as? MPChangePlaybackRateCommandEvent else { return .commandFailed }
             o.setRate(Float(ev.playbackRate))
             return .success
