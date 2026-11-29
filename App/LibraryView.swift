@@ -121,6 +121,10 @@ struct LibraryView: View {
         }.buttonStyle(.plain)
     }
 
+    // v175b alert 标题提成计算属性, 给 body 巨链减重
+    private var batchTagTitle: String { "给选中的 \(sel.count) 个打标签" }
+    private var batchDelTitle: String { "删除选中的 \(sel.count) 个？" }
+
     // v1.10.175 多选底栏: 毛玻璃胶囊, 收藏只增不减, 删除连击确认
     private var selBar: some View {
         HStack(spacing: 20) {
@@ -178,7 +182,7 @@ struct LibraryView: View {
                     } label: { Image(systemName: "arrow.up.arrow.down") }
                 }
             }
-            .alert("给选中的 \(sel.count) 个打标签", isPresented: $batchTagShow) {
+            .alert(batchTagTitle, isPresented: $batchTagShow) {
                 TextField("标签名（12 字内）", text: $batchTagName)
                 Button("取消", role: .cancel) { batchTagName = "" }
                 Button("打上") {
@@ -187,7 +191,7 @@ struct LibraryView: View {
                     if !t.isEmpty { TagStore.batchAdd(Array(sel), t) }
                 }
             }
-            .alert("删除选中的 \(sel.count) 个？", isPresented: $batchDelShow) {
+            .alert(batchDelTitle, isPresented: $batchDelShow) {
                 Button("取消", role: .cancel) {}
                 Button("删除", role: .destructive) {
                     for v in app.videos.filter({ sel.contains($0.id) }) { app.deleteVideo(v) }
@@ -254,6 +258,7 @@ struct LibraryView: View {
             ScrollView {
                 LazyVGrid(columns: cols, spacing: 10) {
                     ForEach(page) { v in
+                        let picked = selMode && sel.contains(v.id)   // v175b 拆引信: 勾选态提前算, 巨链里的双三元是噎死主凶
                         Button {
                             if selMode {
                                 if sel.contains(v.id) { sel.remove(v.id) } else { sel.insert(v.id) }
@@ -288,7 +293,7 @@ struct LibraryView: View {
                                     .overlay(alignment: .bottomTrailing) { ResBadge(v: v) }
                                     .overlay(alignment: .topTrailing) { DurBadge(v: v) }   // v171 时长右上角
                                     .overlay {   // v175 多选: 选中格压暗+中央橙勾
-                                        if selMode && sel.contains(v.id) {
+                                        if picked {
                                             ZStack {
                                                 Color.black.opacity(0.30)
                                                 Image(systemName: "checkmark.circle.fill")
@@ -299,8 +304,8 @@ struct LibraryView: View {
                                     }
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)   // v175 选中描橙边
-                                        .strokeBorder(selMode && sel.contains(v.id) ? Color.orange : Color.primary.opacity(0.06),
-                                                      lineWidth: selMode && sel.contains(v.id) ? 2.5 : 0.5))
+                                        .strokeBorder(picked ? Color.orange : Color.primary.opacity(0.06),
+                                                      lineWidth: picked ? 2.5 : 0.5))
                                 Text(Naming.beautify(v.title)).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(.primary)   // v171 美容名
                             }
                         }
