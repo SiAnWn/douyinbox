@@ -13,8 +13,7 @@ struct AlbumViewer: View {
             ZStack {
                 Color.black.ignoresSafeArea()
                 if files.isEmpty {
-                    ContentUnavailableView("图片不见了", systemImage: "photo",
-                                           description: Text("文件夹可能被删"))
+                    EmptyArt("photo", "图片不见了", "文件夹可能被删")   // v174
                 } else {
                     TabView(selection: $idx) {
                         ForEach(Array(files.enumerated()), id: \.offset) { i, u in

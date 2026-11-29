@@ -32,9 +32,7 @@ struct TheaterFeedView: View {
         Group {
             if pages.isEmpty {
                 // 恒渲染宿主+task(lesson 47): 空态也能自己重建
-                ContentUnavailableView("剧场还空的",
-                                       systemImage: "film.stack",
-                                       description: Text("在 藏→剧 下载短剧后回这里，\n就能像红果一样上下滑换剧刷"))
+                EmptyArt("film.stack", "剧场还空的", "在 藏→剧 下载短剧后回这里，\n就能像红果一样上下滑换剧刷")   // v174
                     .task { rebuild(force: true) }
             } else {
                 feedScroll

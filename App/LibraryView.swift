@@ -278,19 +278,13 @@ struct LibraryView: View {
 
     @ViewBuilder private func emptyState(_ kind: Int) -> some View {
         if kind == 3 {
-            ContentUnavailableView("还没有收藏",
-                                   systemImage: "star",
-                                   description: Text("播放页点 ☆ 收藏，或长按视频选「收藏」"))
+            EmptyArt("star", "还没有收藏", "播放页点 ☆ 收藏，或长按视频选「收藏」")   // v174
         } else if kind == 2 {
-            ContentUnavailableView("还没有音频",
-                                   systemImage: "music.note",
-                                   description: Text("视频库长按视频 → 提取音频，生成 m4a 存进 App"))
+            EmptyArt("music.note", "还没有音频", "视频库长按视频 → 提取音频，生成 m4a 存进 App")   // v174
         } else if !search.isEmpty || !filterTags.isEmpty {
-            ContentUnavailableView("没有匹配", systemImage: "magnifyingglass", description: Text("换个关键词/少选一个标签"))
+            EmptyArt("magnifyingglass", "没有匹配", "换个关键词/少选一个标签")   // v174
         } else {
-            ContentUnavailableView("还没有视频",
-                                   systemImage: "square.grid.3x3.fill",
-                                   description: Text("去「解析」下载视频"))
+            EmptyArt("square.grid.3x3.fill", "还没有视频", "去「拾」粘贴链接下载视频")   // v174
         }
     }
 
@@ -337,9 +331,7 @@ struct LibraryView: View {
         }
         .overlay {
             if app.albums.isEmpty {
-                ContentUnavailableView("还没有图集",
-                                       systemImage: "photo.stack",
-                                       description: Text("解析抖音「图文作品」→ 存入 App"))
+                EmptyArt("photo.stack", "还没有图集", "解析抖音「图文作品」→ 存入 App")   // v174
             }
         }
     }

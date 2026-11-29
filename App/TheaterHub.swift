@@ -2264,11 +2264,8 @@ struct ActorResolveView: View {
             if !uid.isEmpty {
                 ActorPage(uid: uid, name: name)
             } else if done {
-                ContentUnavailableView {
-                    Label("人气榜里没找到「\(name)」", systemImage: "person.crop.circle.badge.questionmark")
-                } description: {
-                    Text("演员桥只认人气榜头部约75位；想看 TA 的剧可以去发现段搜剧名")
-                }
+                EmptyArt("person.crop.circle.badge.questionmark", "人气榜里没找到「\(name)」",
+                           "演员桥只认人气榜头部约75位；想看 TA 的剧可以去发现段搜剧名")   // v174
             } else {
                 ProgressView("在演员榜里找 ta…")
                     .task {

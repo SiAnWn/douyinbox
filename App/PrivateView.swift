@@ -22,11 +22,9 @@ struct PrivateView: View {
                 if !app.privateUnlocked {
                     lockView
                 } else if app.privateSeries.isEmpty {
-                    ContentUnavailableView("私密为空",
-                                           systemImage: "lock",
-                                           description: Text("在 文件 › DouyinBox › 私密 下，\n每个合集建一个文件夹，里面放视频"))
+                    EmptyArt("lock", "私密为空", "在 文件 › DouyinBox › 私密 下，\n每个合集建一个文件夹，里面放视频")   // v174
                 } else if shown.isEmpty {
-                    ContentUnavailableView("没有匹配", systemImage: "magnifyingglass", description: Text("换个关键词"))
+                    EmptyArt("magnifyingglass", "没有匹配", "换个关键词")   // v174
                 } else {
                     ShelfGrid(source: shown) { s in PrivateEpisodes(series: s) }
                         .searchable(text: $search, prompt: "搜索私密")
@@ -90,7 +88,7 @@ struct PrivateEpisodes: View {
     var body: some View {
         Group {
             if vids.isEmpty {
-                ContentUnavailableView("没有视频", systemImage: "lock", description: Text("该文件夹为空"))
+                EmptyArt("lock", "没有视频", "该文件夹为空")   // v174
             } else {
                 ScrollView {
                     LazyVGrid(columns: cols, spacing: 10) {

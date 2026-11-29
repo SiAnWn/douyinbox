@@ -15,11 +15,9 @@ struct DramaView: View {
         Group {
             Group {
                 if app.dramaSeries.isEmpty {
-                    ContentUnavailableView("短剧为空",
-                                           systemImage: "film",
-                                           description: Text("在 文件 › DouyinBox › 短剧 下，\n每部短剧建一个文件夹，里面放各集"))
+                    EmptyArt("film", "短剧为空", "在 文件 › DouyinBox › 短剧 下，\n每部短剧建一个文件夹，里面放各集")   // v174
                 } else if shown.isEmpty {
-                    ContentUnavailableView("没有匹配", systemImage: "magnifyingglass", description: Text("换个关键词"))
+                    EmptyArt("magnifyingglass", "没有匹配", "换个关键词")   // v174
                 } else {
                     ShelfGrid(source: shown, withHeader: true) { s in DramaEpisodes(series: s) }
                 }
@@ -98,7 +96,7 @@ struct DramaEpisodes: View {
     var body: some View {
         Group {
             if eps.isEmpty {
-                ContentUnavailableView("没有视频", systemImage: "film", description: Text("该文件夹为空"))
+                EmptyArt("film", "没有视频", "该文件夹为空")   // v174
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {

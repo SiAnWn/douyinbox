@@ -101,9 +101,7 @@ struct SubsView: View {
             }
             .overlay {
                 if app.subs.isEmpty {
-                    ContentUnavailableView("还没有订阅",
-                                           systemImage: "bell",
-                                           description: Text("解析合集链接 → 批量弹层里点「订阅此合集」\n以后打开 App 自动帮你发现新集"))
+                    EmptyArt("bell", "还没有订阅", "解析合集链接 → 批量弹层里点「订阅此合集」\n以后打开 App 自动帮你发现新集")   // v174
                 }
             }
             .navigationTitle("合集订阅")

@@ -62,8 +62,7 @@ struct TuoleiJobsPanel: View {
             }
             .overlay {
                 if hub.list.isEmpty {
-                    ContentUnavailableView("暂无下载任务", systemImage: "arrow.down.circle",
-                        description: Text("浏览器点✨聚图开下载后，这里看进度"))
+                    EmptyArt("arrow.down.circle", "暂无下载任务", "浏览器点✨聚图开下载后，这里看进度")   // v174
                 }
             }
             .navigationTitle("图叻下载")
@@ -363,13 +362,10 @@ struct GalleryHomeView: View {
     var body: some View {
         Group {
             if albums.isEmpty && app.albums.isEmpty {
-                ContentUnavailableView {
-                    Label("画廊还空着", systemImage: "photo.stack")
-                } description: {
-                    Text("去 拾 › 齿轮 › 工具 › 内置浏览器，看到好图集\n点工具条上的 ✨ 一键聚图入库")
-                } actions: {
+                EmptyArt("photo.stack", "画廊还空着",
+                           "去 拾 › 齿轮 › 工具 › 内置浏览器，看到好图集\n点工具条上的 ✨ 一键聚图入库") {
                     NavigationLink("了解图叻计划") { GalleryAboutView() }
-                }
+                }   // v174
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 16) {

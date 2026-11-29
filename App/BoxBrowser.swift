@@ -488,8 +488,7 @@ struct BoxBrowserView: View {
             }
             .overlay {
                 if BoxBookmarkStore.all().isEmpty {
-                    ContentUnavailableView("书签是空的", systemImage: "book",
-                                           description: Text("逛到好站点点下面那枚加号"))
+                    EmptyArt("book", "书签是空的", "逛到好站点点下面那枚加号")   // v174
                 }
             }
             .navigationTitle("书签")

@@ -351,3 +351,44 @@ enum TagStore {
         return Array(set).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 }
+
+// MARK: - 空态换装 (v1.10.174 用户钦点自家画风): 橙渐晕圆徽 + 大气排版, 全盒空页统一面孔
+struct EmptyArt<Actions: View>: View {
+    let icon: String
+    let title: String
+    let hint: String
+    let actions: () -> Actions
+    init(_ icon: String, _ title: String, _ hint: String = "",
+         @ViewBuilder actions: @escaping () -> Actions = { EmptyView() }) {
+        self.icon = icon; self.title = title; self.hint = hint; self.actions = actions
+    }
+    var body: some View {
+        VStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: [Color.orange.opacity(0.20), Color.orange.opacity(0.05)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 104, height: 104)
+                Circle()
+                    .strokeBorder(Color.orange.opacity(0.30), lineWidth: 1)
+                    .frame(width: 104, height: 104)
+                Image(systemName: icon)
+                    .font(.system(size: 40, weight: .medium))
+                    .foregroundStyle(Color.orange)
+            }
+            Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
+            if !hint.isEmpty {
+                Text(hint).font(.system(size: 13)).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).lineSpacing(4)
+            }
+            actions()
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+extension EmptyArt where Actions == EmptyView {
+    init(_ icon: String, _ title: String, _ hint: String = "") {
+        self.init(icon, title, hint, actions: { EmptyView() })
+    }
+}
