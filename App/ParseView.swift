@@ -41,7 +41,10 @@ struct ParseView: View {
         let watch: Int
         let resumeIdx: Int
         let date: Date
+        let lastWatch: Date   // v1.10.170 该剧最近一次观看时刻(没播过=distantPast)
     }
+    // v1.10.170 扫描触发计数: 播完回拾页即 bump 重扫, 接着看实时上位
+    @State private var scanBump = 0
     private struct ResumePlay: Identifiable {
         let videos: [VideoItem]
         let start: Int
@@ -59,25 +62,30 @@ struct ParseView: View {
     }
     // 后台线程扫: 每剧文件夹 → 集表+已看数+续播位(在看半截优先, 看完让位下一集)
     nonisolated private static func buildSeriesScans(_ seriesList: [Series]) -> [RecentDrama] {
+        // v1.10.170 全库扫(旧版只扫前40, 看过的老剧可能掉崖) + 最后观看时刻表
+        let wmap = ProgressStore.watchDates()
         let sorted = seriesList
             .map { ($0, (try? $0.url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date.distantPast) }
             .sorted { $0.1 > $1.1 }
         var out: [RecentDrama] = []
-        for (d, mtime) in sorted.prefix(40) {
+        for (d, mtime) in sorted {
             let evs = Library.videos(in: d.url, numeric: true)
             if evs.isEmpty { continue }
             var watched = 0, partial = -1, lastDone = -1
+            var lw = Date.distantPast
             for (i, v) in evs.enumerated() where i < 400 {
                 if ProgressStore.has(v.id) {
                     watched += 1
                     if ProgressStore.get(v.id) > 2 { partial = i } else { lastDone = i }
+                    if let w = wmap[v.id] { lw = max(lw, Date(timeIntervalSince1970: w)) }
                 }
             }
             let resume = partial >= 0 ? partial
                 : (lastDone >= 0 ? min(lastDone + 1, evs.count - 1) : 0)
             out.append(RecentDrama(id: d.url.path, sid: SeriesMetaStore.load(d.url)?.sid ?? "",
                                    name: d.name, cover: d.cover, url: d.url,
-                                   eps: evs.count, watch: watched, resumeIdx: resume, date: mtime))
+                                   eps: evs.count, watch: watched, resumeIdx: resume,
+                                   date: mtime, lastWatch: lw))
         }
         return out
     }
@@ -93,17 +101,34 @@ struct ParseView: View {
         return total
     }
     private var scanKey: Int { (app.dramaSeries.count &* 1_000_003) ^ app.videos.count }
-    // 接着看=只列真看过的
+    // 接着看=真看过的, 按最后观看时刻新→旧(169 只按文件夹mtime, 老剧新看不露头)
     private var keepWatching: [RecentDrama] {
-        Array(seriesScans.filter { $0.watch > 0 }.prefix(9))
+        Array(seriesScans.filter { $0.watch > 0 }
+            .sorted { $0.lastWatch > $1.lastWatch }.prefix(9))
     }
-    // 最近入库=散件短视频与短剧整剧按时间混排六条
+    // v1.10.170 最近入库改 3+3 配额制: 散件视频再多也抢不光短剧的坑
     private var recentPicks: [RecentEntry] {
         var merged: [(Date, RecentEntry)] = []
-        for v in singleVids { merged.append((v.modDate, .video(v))) }
-        for d in seriesScans { merged.append((d.date, .drama(d))) }
+        for v in singleVids.sorted(by: { $0.modDate > $1.modDate }).prefix(3) {
+            merged.append((v.modDate, .video(v)))
+        }
+        for d in seriesScans.sorted(by: { $0.date > $1.date }).prefix(3) {
+            merged.append((d.date, .drama(d)))
+        }
         merged.sort { $0.0 > $1.0 }
         return Array(merged.prefix(6).map { $0.1 })
+    }
+    private func runScan() {
+        let s = app.dramaSeries
+        let v = app.videos
+        Task {
+            let scans = await Task.detached(priority: .userInitiated) { ParseView.buildSeriesScans(s) }.value
+            let bytes = await Task.detached(priority: .utility) { ParseView.scanStorage() }.value
+            let dirs = Set(s.map { $0.url })
+            seriesScans = scans
+            singleVids = v.filter { !$0.isAudio && !dirs.contains($0.url.deletingLastPathComponent()) }
+            storageBytes = bytes
+        }
     }
     private func resumePlay(_ d: RecentDrama, fromStart: Bool = false) {
         Task {
@@ -224,8 +249,9 @@ struct ParseView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 Text(d.name).font(.system(size: 11, weight: .semibold))
                                     .lineLimit(1).frame(width: 92)
-                                Text("已看 \(d.watch)/\(d.eps) 集")
+                                Text("已看 \(d.watch)/\(d.eps) · " + ParseView.dayStr(d.lastWatch))
                                     .font(.system(size: 9)).foregroundStyle(.secondary).frame(width: 92)
+                                    .lineLimit(1).minimumScaleFactor(0.75)
                             }
                         }.buttonStyle(.plain)
                         .contextMenu {
@@ -364,18 +390,10 @@ struct ParseView: View {
                 status = "灵动岛下单：自动解析并下载最优档…"
                 Task { await doParse(link: l) }
             }
-            .onAppear { refreshQuota(); autoFillAndParse(); consumeHgWant() }
-            // v1.10.169 后台扫描自填: 剧在看/散件缓存/全树占用 (入库或删库数量一变即自动重扫)
-            .task(id: scanKey) {
-                let s = app.dramaSeries
-                let v = app.videos
-                let scans = await Task.detached(priority: .userInitiated) { ParseView.buildSeriesScans(s) }.value
-                let bytes = await Task.detached(priority: .utility) { ParseView.scanStorage() }.value
-                let dirs = Set(s.map { $0.url })
-                seriesScans = scans
-                singleVids = v.filter { !$0.isAudio && !dirs.contains($0.url.deletingLastPathComponent()) }
-                storageBytes = bytes
-            }
+            .onAppear { refreshQuota(); autoFillAndParse(); consumeHgWant(); runScan() }
+            // v1.10.170 后台扫描自填: 数量变/回本页/播完回来自扫, 接着看不再是过期账
+            .task(id: scanKey &+ scanBump) { runScan() }
+            .onChange(of: playNow?.id) { _ in if playNow == nil { scanBump += 1 } }
         .onChange(of: app.hgWant?.sid) { _ in consumeHgWant() }
             .onChange(of: scenePhase) { _ in
                 if scenePhase == .active { autoFillAndParse() }

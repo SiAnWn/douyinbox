@@ -5,10 +5,27 @@ import UIKit
 // 每个视频（按路径）记住播放进度，下次续播
 enum ProgressStore {
     static func get(_ id: String) -> Double { UserDefaults.standard.double(forKey: "prog_" + id) }
-    static func set(_ id: String, _ t: Double) { UserDefaults.standard.set(t, forKey: "prog_" + id) }
+    static func set(_ id: String, _ t: Double) {
+        UserDefaults.standard.set(t, forKey: "prog_" + id)
+        markWatch(id)   // v1.10.170 每次存进度顺手记一笔"最后看过"时刻(拾页接着看排序用)
+    }
     static func clear(_ id: String) { UserDefaults.standard.removeObject(forKey: "prog_" + id) }
     // v1.10.83 分得清"没播过"与"播完清零"(get 两头都是 0)
     static func has(_ id: String) -> Bool { UserDefaults.standard.object(forKey: "prog_" + id) != nil }
+
+    // v1.10.170 最近观看账本: [视频id: epoch秒], 滚动封顶 400 条
+    private static let wKey = "lastWatchMap"
+    private static func markWatch(_ id: String) {
+        var m = (UserDefaults.standard.dictionary(forKey: wKey) as? [String: Double]) ?? [:]
+        m[id] = Date().timeIntervalSince1970
+        if m.count > 400 {
+            m = Dictionary(uniqueKeysWithValues: Array(m.sorted { $0.value > $1.value }.prefix(400)))
+        }
+        UserDefaults.standard.set(m, forKey: wKey)
+    }
+    static func watchDates() -> [String: Double] {
+        (UserDefaults.standard.dictionary(forKey: wKey) as? [String: Double]) ?? [:]
+    }
 }
 
 @MainActor
