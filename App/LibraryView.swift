@@ -465,6 +465,7 @@ final class ResCache {
         inflight[url] = t
         let r = await t.value
         if Self.probe < 40 { Self.probe += 1; HGTrail.note("res " + r + " | " + url.lastPathComponent) }
+        if memo.count > 400 { for k in memo.keys.prefix(200) { memo[k] = nil } }   // v172 内功: 账本封顶
         memo[url] = r
         inflight[url] = nil
         return r
@@ -511,6 +512,7 @@ final class DurCache {
         }
         inflight[url] = t
         let r = await t.value
+        if memo.count > 400 { for k in memo.keys.prefix(200) { memo[k] = nil } }   // v172 内功: 账本封顶
         memo[url] = r
         inflight[url] = nil
         return r

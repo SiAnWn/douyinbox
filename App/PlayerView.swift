@@ -70,6 +70,7 @@ final class PlayerController: ObservableObject {
     private var currentID: String?
 
     func load(_ url: URL, id: String? = nil) {
+        removeTime()   // v172 内功: 换集重入时旧心跳观察器被覆盖了没摘走, 越换攒越多
         saveProgress()
         currentID = id
         currentTime = 0; duration = 0
@@ -132,7 +133,7 @@ final class PlayerController: ObservableObject {
     }
 
     func pause() { saveProgress(); player.pause(); playing = false }
-    func stop() { saveProgress(); player.pause(); player.replaceCurrentItem(with: nil); removeTime() }
+    func stop() { saveProgress(); player.pause(); player.replaceCurrentItem(with: nil); removeObs() }   // v172 内功: 离场连播完广播观察器一并摘净(原先只摘心跳, 广播块被 NotificationCenter 攥着陪葬)
     func removeObs() { removeEnd(); removeTime() }
 }
 

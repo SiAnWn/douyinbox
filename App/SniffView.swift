@@ -497,6 +497,16 @@ struct SiteBrowser: UIViewRepresentable {
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
+    // v172 内功: v1.8.1 强引用教训的漏网之鱼 — 拆桥摘双 delegate,
+    // WKWebViewConfiguration 死攥 handler 会把 Coordinator+VM 全链扣在进程里
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        uiView.stopLoading()
+        uiView.navigationDelegate = nil
+        uiView.uiDelegate = nil
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "sniff")
+        if coordinator.bridge.webView === uiView { coordinator.bridge.webView = nil }
+    }
+
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
         let bridge: BrowserBridge
         let onURL: (String?, String?) -> Void

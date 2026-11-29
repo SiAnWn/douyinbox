@@ -123,6 +123,7 @@ enum DramaShelf {
     static func meta(_ s: Series) -> SeriesMeta? {
         if let hit = memo[s.id] { return hit }
         let m = SeriesMetaStore.load(s.url)
+        if memo.count > 300 { for k in memo.keys.prefix(150) { memo[k] = nil } }   // v172 内功
         memo[s.id] = m
         return m
     }

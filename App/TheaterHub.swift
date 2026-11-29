@@ -28,7 +28,10 @@ enum CoverBank {
     static var data: [String: String] = [:]
 
     static func put(_ sid: String, _ cover: String) {
-        if !sid.isEmpty && !cover.isEmpty && data[sid] == nil { data[sid] = cover }
+        if !sid.isEmpty && !cover.isEmpty && data[sid] == nil {
+            if data.count > 600 { for k in data.keys.prefix(300) { data[k] = nil } }   // v172 内功: 边逛边进账要封顶
+            data[sid] = cover
+        }
     }
     static func register(_ items: [SeriesSummary]) {
         for s in items { put(s.id, s.coverUrl) }

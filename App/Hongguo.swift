@@ -16,18 +16,21 @@ enum Hongguo {
     // 短链跳转拿 series_id
     static func seriesID(from link: String) async -> String? {
         if let sid = queryValue(link, "video_series_id") { return sid }
-        guard let u = URL(string: link) else { return nil }
-        var req = URLRequest(url: u, timeoutInterval: 12)
-        req.setValue(DouyinAPI.ua, forHTTPHeaderField: "User-Agent")
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForResource = 15
-        let r = try? await URLSession(configuration: cfg).data(for: req)
-        guard let final = r?.1.url?.absoluteString else { return nil }
+        guard let final = await followed(link) else { return nil }
         return queryValue(final, "video_series_id")
     }
 
     // 红果分享短链跳完后 URL 自带 vid=<首集视频id>，列表接口打不开时拿来顶首集
     static func shareVid(from link: String) async -> String? {
+        if let v = queryValue(link, "vid") { return v }
+        guard let final = await followed(link) else { return nil }
+        return queryValue(final, "vid")
+    }
+
+    // v172 内功: 兜底路上两条抢救线曾各跟一遍同条短链(白烧 6~12 秒), 跳转结果入簿只跟一回
+    private static var followMemo: [String: String] = [:]
+    private static func followed(_ link: String) async -> String? {
+        if let f = followMemo[link] { return f }
         guard let u = URL(string: link) else { return nil }
         var req = URLRequest(url: u, timeoutInterval: 12)
         req.setValue(DouyinAPI.ua, forHTTPHeaderField: "User-Agent")
@@ -35,7 +38,9 @@ enum Hongguo {
         cfg.timeoutIntervalForResource = 15
         let r = try? await URLSession(configuration: cfg).data(for: req)
         guard let final = r?.1.url?.absoluteString else { return nil }
-        return queryValue(final, "vid")
+        if followMemo.count > 50 { for k in followMemo.keys.prefix(25) { followMemo[k] = nil } }
+        followMemo[link] = final
+        return final
     }
 
     private static func queryValue(_ s: String, _ k: String) -> String? {
