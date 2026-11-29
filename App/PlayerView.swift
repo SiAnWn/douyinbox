@@ -363,11 +363,21 @@ struct InlinePlayer: View {
     @State private var chrome = true
     @State private var dmAll: [Int: [DMItem]] = [:]
     @State private var dmItems: [DMItem] = []
+    // v1.10.168 控制台化(163 皮肤同款): 选集弹层 / 锁屏 / 弹幕开关(与坊共档 feedDmOn)
+    @State private var showEpSheet = false
+    @State private var locked = false
+    @State private var dmOn = UserDefaults.standard.object(forKey: "feedDmOn") as? Bool ?? true
 
     private var shown: VideoItem { curVid ?? video }
 
     private func syncDm() {
-        dmItems = eps != nil ? (dmAll[eIdx + 1] ?? []) : []
+        dmItems = (eps != nil && dmOn) ? (dmAll[eIdx + 1] ?? []) : []
+    }
+
+    private func flipDm() {
+        dmOn.toggle()
+        UserDefaults.standard.set(dmOn, forKey: "feedDmOn")
+        syncDm()
     }
 
     private func reveal() {
@@ -429,22 +439,19 @@ struct InlinePlayer: View {
                     if g.translation.height > 80 { dismiss() }
                 })
                 .onTapGesture(count: 2) { pc.togglePlay() }
-                .onTapGesture { reveal() }
+                .onTapGesture { if !locked { reveal() } }   // v168 锁屏后单击不唤面板
 
             VStack {
                 if chrome {
-                    HStack {
+                    HStack(spacing: 10) {
                         Button { dismiss() } label: {
                             Image(systemName: "chevron.down").font(.title2).foregroundStyle(.white).shadow(radius: 3)
                         }
                         Spacer()
-                        Button { app.toggleFav(shown.id) } label: {
-                            Image(systemName: app.favorites.contains(shown.id) ? "star.fill" : "star")
-                                .font(.title2).foregroundStyle(.white).shadow(radius: 3)
-                        }
-                        Button { fill.toggle() } label: {
-                            Text(fill ? "拉伸" : "适配").font(.subheadline).foregroundStyle(.white)
-                                .padding(.horizontal, 14).padding(.vertical, 7)
+                        // v1.10.168 锁屏: 藏尽面板只留右上小钥匙(163 同款)
+                        Button { withAnimation { locked = true; chrome = false } } label: {
+                            Image(systemName: "lock").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                                .frame(width: 36, height: 28)
                                 .background(Capsule().fill(.black.opacity(0.45)))
                         }
                     }
@@ -453,22 +460,71 @@ struct InlinePlayer: View {
                 }
                 Spacer()
                 if chrome {
-                    PlayerScrubber(pc: pc)
-                    HStack(spacing: 8) {
-                        Button { Orient.toggle() } label: {
-                            Text(Orient.isLandscape ? "竖屏" : "横屏")
-                                .font(.subheadline).foregroundStyle(.white)
-                                .padding(.horizontal, 14).padding(.vertical, 7)
-                                .background(Capsule().fill(.black.opacity(0.45)))
+                    // v1.10.168 底部控制台(163 同款): 本集海报卡 | 竖栏 收藏/选集/弹幕/跳头/更多
+                    // 倍速与进度行自带旋钮; 横竖屏与拉伸适配收进更多
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .bottom, spacing: 10) {
+                            Color.clear
+                                .frame(width: 54, height: 76)
+                                .overlay { Thumb(url: shown.url) }
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(alignment: .bottomTrailing) {
+                                    Text("已存")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5).padding(.vertical, 2)
+                                        .background(Capsule().fill(Color.black.opacity(0.55)))
+                                        .padding(3)
+                                }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(dramaName).font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white).lineLimit(1)
+                                if let es = eps {
+                                    Text("第 \(eIdx + 1) 集 · 共 \(es.count) 集")
+                                        .font(.caption).foregroundStyle(.white.opacity(0.85))
+                                }
+                                Text(shown.title).font(.caption2)
+                                    .foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                            }
+                            Spacer(minLength: 6)
+                            VStack(spacing: 12) {
+                                inlineRail(app.favorites.contains(shown.id) ? "star.fill" : "star",
+                                           "收藏", app.favorites.contains(shown.id)) {
+                                    app.toggleFav(shown.id)
+                                }
+                                if eps != nil {
+                                    inlineRail("square.grid.2x2", "选集", false) { showEpSheet = true }
+                                }
+                                if !dmAll.isEmpty {
+                                    inlineRail(dmOn ? "bubble.left.fill" : "bubble.left", "弹幕", dmOn) { flipDm() }
+                                }
+                                inlineRail("forward.end.fill", "跳头", false) {
+                                    let t = pc.currentTime
+                                    pc.seek(t < 40 ? 40 : t + 15)
+                                }
+                                Menu {
+                                    Button { app.beginRename(shown) } label: { Label("改名", systemImage: "pencil") }
+                                    Button(role: .destructive) { app.deleteVideo(shown) } label: { Label("删除", systemImage: "trash") }
+                                    ShareLink(item: shown.url) { Label("分享文件", systemImage: "square.and.arrow.up") }
+                                    Divider()
+                                    Button { fill.toggle() } label: { Label(fill ? "拉伸铺满" : "完整适配", systemImage: "arrow.up.arrow.down") }
+                                    Button { Orient.toggle() } label: { Label(Orient.isLandscape ? "转竖屏" : "转横屏", systemImage: "arrow.up.arrow.down") }
+                                } label: {
+                                    VStack(spacing: 3) {
+                                        Image(systemName: "ellipsis").font(.system(size: 19))
+                                        Text("更多").font(.system(size: 9))
+                                    }
+                                    .foregroundStyle(.white)
+                                    .frame(width: 44, height: 44)
+                                    .background(Capsule().fill(.black.opacity(0.45)))
+                                }.buttonStyle(.plain)
+                            }
                         }
-                        Spacer()
-                        Text(shown.title).font(.headline).foregroundStyle(.white).lineLimit(1)
-                            .frame(maxWidth: .infinity)
-                        Spacer()
-                        Color.clear.frame(width: 60, height: 1)
+                        PlayerScrubber(pc: pc)
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 6)
                     .transition(.opacity)
-                    .padding(.horizontal)
                 }
             }
 
@@ -481,7 +537,63 @@ struct InlinePlayer: View {
             }
         }
         .statusBarHidden(!chrome)
+        .overlay(alignment: .topTrailing) {
+            if locked {
+                Button { locked = false } label: {
+                    Image(systemName: "lock.fill").font(.title3)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .padding(8).background(Capsule().fill(.black.opacity(0.35)))
+                }.padding(14)
+            }
+        }
+        .sheet(isPresented: $showEpSheet) {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10),
+                                    GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 12) {
+                    ForEach(Array((eps ?? []).enumerated()), id: \.element.id) { i, v in
+                        Button { pickEpInline(i) } label: {
+                            CoverTile(v: v)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(alignment: .bottom) {
+                                    Text("第\(i + 1)集")
+                                        .font(.system(size: 9, weight: .semibold)).monospacedDigit()
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 5).padding(.vertical, 2)
+                                        .background(Capsule().fill(.black.opacity(0.55)))
+                                        .padding(3)
+                                }
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(i == eIdx ? Color.orange : Color.clear, lineWidth: 2))
+                        }.buttonStyle(.plain)
+                    }
+                }
+                .padding(12)
+            }
+            .presentationDetents([.medium, .large])
+        }
         .onDisappear { Orient.forcePortrait() }
+    }
+
+    // ---- v1.10.168 控制台小件 ----
+    private var dramaName: String { shown.url.deletingLastPathComponent().lastPathComponent }
+    private func pickEpInline(_ i: Int) {
+        guard let es = eps, i < es.count else { return }
+        showEpSheet = false
+        eIdx = i
+        curVid = es[i]
+        syncDm()
+        pc.load(es[i].url, id: es[i].id)
+    }
+    private func inlineRail(_ icon: String, _ label: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 19))
+                Text(label).font(.system(size: 9))
+            }
+            .foregroundStyle(on ? Color.orange : .white)
+            .frame(width: 44, height: 44)
+            .background(Capsule().fill(.black.opacity(0.45)))
+        }.buttonStyle(.plain)
     }
 }
 
