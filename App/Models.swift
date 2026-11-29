@@ -3,6 +3,7 @@ import AVFoundation
 import UIKit
 import UniformTypeIdentifiers
 import CryptoKit
+import SwiftUI   // v174b: EmptyArt 组件入驻此文件, View/VStack 都得认户口
 
 struct VideoItem: Identifiable, Hashable {
     let id: String
