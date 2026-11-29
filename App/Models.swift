@@ -410,9 +410,12 @@ struct PressScaleStyle: ViewModifier {
             .animation(.spring(response: 0.3, dampingFraction: 0.62), value: down)
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { _ in if !down { down = true } }
+                    .onChanged { g in
+                        // 位移超阈=被滚动/翻页抢走手势, 主动放手防卡缩放(onCancelled 在包装链上不存在)
+                        if g.translation.width.magnitude + g.translation.height.magnitude > 44 { down = false }
+                        else if !down { down = true }
+                    }
                     .onEnded { _ in down = false }
-                    .onCancelled { down = false }
             )
     }
 }
