@@ -46,66 +46,97 @@ struct ParseView: View {
         }
         return out
     }
-    // 顶部大卡: 虚线投币口 + 输入槽 + 醒目橙钮, 取代旧"链接"小 Section
-    private var heroCard: some View {
-        VStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                    .foregroundStyle(Color.orange.opacity(0.5))
-                VStack(spacing: 8) {
-                    Image(systemName: "tray.and.arrow.down.fill")
-                        .font(.system(size: 28)).foregroundStyle(.orange)
-                    Text(input.isEmpty ? "粘贴一条分享链接，一键存进宝箱" : "已粘贴 · 点下方橙钮开投")
-                        .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+    // v1.10.167 统计三卡(C骨): 家底一眼清, 数据全走现成字段零新扫描
+    private var statsRow: some View {
+        let vids = app.videos.filter { !$0.isAudio }
+        let bytes = vids.reduce(0) { $0 + $1.size }
+        let cells: [(String, String)] = [
+            ("\(vids.count)", "视频"),
+            ("\(app.dramaSeries.count)", "短剧"),
+            (ParseView.fmtTotalGB(bytes), "占用"),
+        ]
+        return HStack(spacing: 10) {
+            ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(cell.0).font(.system(size: 21, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(cell.1).font(.caption).foregroundStyle(.secondary)
                 }
-            }
-            .frame(height: 104)
-            .padding(.top, 2)
-            HStack(spacing: 10) {
-                Image(systemName: "link").font(.subheadline).foregroundStyle(.secondary)
-                TextField("红果 / 抖音 / B站 / 快手 链接", text: $input)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .focused($linkFocused)
-                if !input.isEmpty {
-                    Button { input = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }.buttonStyle(.borderless)
-                }
-                Button { Task { await pasteAndParse() } } label: {
-                    Image(systemName: "doc.on.clipboard").foregroundStyle(.tint)
-                }.buttonStyle(.borderless)
-            }
-            .padding(12)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.tertiarySystemGroupedBackground)))
-            Button {
-                linkFocused = false
-                Task { await parseWithFreshClip() }
-            } label: {
-                HStack(spacing: 8) {
-                    if busy { ProgressView().tint(.white) }
-                    Text(busy ? "处理中…" : (input.isEmpty ? "一键粘贴并解析" : "解析 / 识别合集"))
-                        .font(.headline).foregroundStyle(.white)
-                }
-                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(Capsule().fill(LinearGradient(colors: [Color.orange, Color(red: 1.0, green: 0.40, blue: 0.10)], startPoint: .top, endPoint: .bottom)))
-            }.buttonStyle(.plain).disabled(busy)
-            Text(status).font(.footnote).foregroundStyle(.secondary)
-            if showProgress {
-                ProgressView(value: min(max(progress, 0), 1))
-                Text("\(Int(progress * 100))% · \(speedText)").font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color(.secondarySystemGroupedBackground)))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
-        .shadow(color: Color.black.opacity(0.05), radius: 9, y: 3)   // v159 卡片离地半寸
+    }
+    nonisolated private static func fmtTotalGB(_ b: Int) -> String {
+        let gb = Double(b) / 1_073_741_824.0
+        if gb >= 0.05 { return String(format: "%.1f GB", gb) }
+        let mb = Double(b) / 1_048_576.0
+        return mb >= 1 ? String(format: "%.0f MB", mb) : String(format: "%.0f KB", mb)
+    }
+
+    // v1.10.167 投币口换 A 皮: 橙渐变大卡 + 白胶囊粘贴条 + 白药丸开始钮(动作与旧橙钮同一条链)
+    private var heroCard: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(LinearGradient(colors: [Color.orange, Color(red: 1.0, green: 0.36, blue: 0.08)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            VStack(alignment: .leading, spacing: 12) {
+                Text("粘贴链接，秒收入库")
+                    .font(.system(size: 20, weight: .heavy)).foregroundStyle(.white)
+                Text("抖音 · 红果 · 短剧分享，剪贴板自动识别")
+                    .font(.caption).foregroundStyle(Color.white.opacity(0.85))
+                HStack(spacing: 8) {
+                    Image(systemName: "link").font(.subheadline).foregroundStyle(.secondary)
+                    TextField("粘贴抖音 / 红果链接", text: $input)
+                        .font(.subheadline)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($linkFocused)
+                    if !input.isEmpty {
+                        Button { input = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }.buttonStyle(.borderless)
+                    }
+                    Button { Task { await pasteAndParse() } } label: {
+                        Image(systemName: "doc.on.clipboard").foregroundStyle(.secondary)
+                    }.buttonStyle(.borderless)
+                    Button {
+                        linkFocused = false
+                        Task { await parseWithFreshClip() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            if busy { ProgressView().tint(.orange) }
+                            Text(busy ? "处理中" : "开始")
+                                .font(.system(size: 14, weight: .bold)).foregroundStyle(.orange)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(Capsule().fill(Color.white))
+                    }.buttonStyle(.plain).disabled(busy)
+                }
+                .padding(10).padding(.leading, 4)
+                .background(Capsule().fill(Color.white))
+                .shadow(color: Color.black.opacity(0.12), radius: 6, y: 2)
+                if !status.isEmpty {
+                    Text(status).font(.footnote).foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(2)
+                }
+                if showProgress {
+                    ProgressView(value: min(max(progress, 0), 1)).tint(.white)
+                    Text("\(Int(progress * 100))% · \(speedText)")
+                        .font(.footnote).foregroundStyle(Color.white.opacity(0.92))
+                }
+            }
+            .padding(18)
+        }
+        .shadow(color: Color.orange.opacity(0.30), radius: 12, y: 5)
     }
     // 中部: 最近投喂续投横滑条, 点海报 → 切场页 + 推该剧详情(补投缺集/连播)
     private var recentStrip: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("最近投喂").font(.subheadline.weight(.semibold))
+            Text("接着看").font(.subheadline.weight(.semibold))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(recentDramas) { d in
@@ -135,13 +166,65 @@ struct ParseView: View {
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
         .shadow(color: Color.black.opacity(0.05), radius: 9, y: 3)   // v159 卡片离地半寸
     }
+    // v1.10.167 最近入库横卡列(C骨): 最新 5 条一戳即映
+    private var recentIn: [VideoItem] {
+        Array(app.videos.filter { !$0.isAudio }
+            .sorted { $0.modDate > $1.modDate }.prefix(5))
+    }
+    private var recentInRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("最近入库").font(.subheadline.weight(.semibold))
+            VStack(spacing: 10) {
+                ForEach(recentIn) { v in
+                    HStack(spacing: 12) {
+                        Color.clear
+                            .frame(width: 58, height: 78)
+                            .overlay { Thumb(url: v.url) }
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(v.title).font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1).foregroundStyle(.primary)
+                            Text(Naming.fmtSize(v.size) + " · " + ParseView.dayStr(v.modDate))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 6)
+                        Button { app.playInPlace(v) } label: {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
+                                .frame(width: 38, height: 38)
+                                .background(Circle().fill(Color.orange.opacity(0.14)))
+                        }.buttonStyle(.plain)
+                    }
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color(.secondarySystemGroupedBackground)))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                }
+            }
+        }
+    }
+    nonisolated private static func dayStr(_ d: Date) -> String {
+        let cal = Calendar.current
+        let dc = cal.dateComponents([.year, .month, .day], from: d)
+        let today = cal.dateComponents([.year, .month, .day], from: Date())
+        if dc.year == today.year, dc.month == today.month, dc.day == today.day {
+            let f = DateFormatter(); f.dateFormat = "HH:mm"; return "今天 " + f.string(from: d)
+        }
+        let f = DateFormatter(); f.dateFormat = "M月d日"; return f.string(from: d)
+    }
+
     // 底部: 引擎·用量收成紧凑卡
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {   // v1.10.159 净俗: 引擎卡退场, 大标题退休
+                VStack(alignment: .leading, spacing: 18) {   // v1.10.167 C+A 混血: 仪表盘开场
+                    statsRow
                     heroCard
                     if !recentDramas.isEmpty { recentStrip }
+                    if !recentIn.isEmpty { recentInRow }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
