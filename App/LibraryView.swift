@@ -382,9 +382,7 @@ struct LibraryView: View {
                                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)   // v175 选中描橙边
                                         .strokeBorder(picked ? Color.orange : Color.primary.opacity(0.10),
                                                       lineWidth: picked ? 2.5 : 0.5))   // v181 影撤后描边补一档轮廓
-                                Text(Naming.beautify(v.title)).font(.system(size: 12, weight: .semibold)).lineLimit(2)
-                                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32, alignment: .top)
-                                    .foregroundStyle(.primary)   // v180 美容名两行定高
+                                TitleDuo(raw: v.title)   // v183 一行作者二行文案
                             }
                         }
                         .buttonStyle(PressButtonStyle())   // v182 按压走系统链
@@ -620,6 +618,23 @@ final class ResCache {
     }
 }
 
+
+// v1.10.183 影页双行题: 上=作者名(12号加粗), 下=文案(10号灰), 话题/提及/表情token已碎;
+// 等高铁律: 无论几行占位恒定, 墙面不错峰
+struct TitleDuo: View {
+    let raw: String
+    var body: some View {
+        let p = Naming.duo(raw)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(p.0).font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.primary).lineLimit(1)
+            Text(p.1.isEmpty ? " " : p.1).font(.system(size: 10))
+                .foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 30, alignment: .top)
+    }
+}
 
 // v1.10.164 分辨率角标图上版: task 挂恒渲染 Text(v47 铁律: 空视图装死), 未读到 opacity 藏形
 struct ResBadge: View {

@@ -168,6 +168,35 @@ enum Naming {
     static func fmtSize(_ b: Int) -> String {
         b > 0 ? String(format: "%.1f MB", Double(b) / 1048576.0) : "大小未知"
     }
+    // v1.10.183 双行题(用户点单): 拆 (作者名, 文案)。#话题/@提及/纯表情 token 全进碎纸机,
+    // 剩下的第一口=行一(多为作者昵称), 余文=行二; 展示美容, 不动真文件名
+    nonisolated static func duo(_ raw: String) -> (String, String) {
+        var t = beautify(raw)
+        if let r = try? NSRegularExpression(pattern: #"#[^\s]+|@[^\s]+"#) {
+            t = r.stringByReplacingMatches(in: t, options: [], range: NSRange(t.startIndex..., in: t), withTemplate: " ")
+        }
+        let ws = CharacterSet.whitespacesAndNewlines
+        let emojiOnly: (String) -> Bool = { s in
+            let sc = s.unicodeScalars
+            guard !sc.isEmpty else { return false }
+            for u in sc {
+                let v = u.value
+                let emo = (v >= 0x1F000 && v <= 0x1FAFF) || (v >= 0x2600 && v <= 0x27BF) ||
+                          (v >= 0x2B00 && v <= 0x2BFF) || (v >= 0x2190 && v <= 0x21FF) ||
+                          v == 0xFE0F || v == 0x200D || (v >= 0x1F1E6 && v <= 0x1F1FF)
+                if !emo && !ws.contains(u) { return false }
+            }
+            return true
+        }
+        let toks = t.split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+            .filter { !$0.isEmpty && !emojiOnly($0) }
+        guard let first = toks.first else {
+            return (t.trimmingCharacters(in: ws), "")
+        }
+        return (first, toks.dropFirst().joined(separator: " "))
+    }
+
     // v1.10.171 展示美容: 只改显示不动真文件名(改名/搜索/查重走原名)
     // ①删画质尾巴(角标已展示) ②20开头12~15位时间戳→MM-DD HH:MM ③中文头+随机码尾→留头
     nonisolated static func beautify(_ raw: String) -> String {
