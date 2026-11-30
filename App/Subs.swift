@@ -140,9 +140,11 @@ struct SubsView: View {
                 runningID = nil
                 return
             }
+            // v1.10.179 追更批量默认扛多平台API(svparse 不限量)，没 key 退内嵌
             await runner.start(mix: mx, base: s.base,
-                               useEngine: EngineStore.current.isIfphp,
-                               folderName: s.title) { }
+                               useEngine: EngineStore.current.isIfphp && !KeyStore.value(for: .svparse).isEmpty,
+                               folderName: s.title,
+                               apiEngine: .svparse) { }
             runningID = nil
             app.refresh(); app.refreshDramaSeries(); app.refreshPrivateSeries()
             await app.checkOne(s)

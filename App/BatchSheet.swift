@@ -53,8 +53,8 @@ struct BatchSheet: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     } else {
                         Picker("模式", selection: $mode) {
+                            Text("多平台 API（svparse·不限量·默认·吃卡片自动退内嵌）").tag(1)
                             Text("免费快速（内嵌，0 配额·实测下发完整正片）").tag(0)
-                            Text("多平台 API（配额免限·个别集被下发卡片）").tag(1)
                             Text("抖音原画（每集 1 次配额）").tag(2)
                         }
                         .pickerStyle(.inline)
@@ -98,6 +98,7 @@ struct BatchSheet: View {
                     case .done:
                         Text("完成：下 \(runner.got) 集，跳过 \(runner.skipped) 集"
                              + (runner.junk > 0 ? "，碎料拒收 \(runner.junk) 集（这几集抖音只下发卡片，去红果App看）" : "")
+                             + (runner.switched ? "，连吃两集卡片已自动转内嵌跑完" : "")
                              + (runner.failed > 0 ? "，失败 \(runner.failed) 集" : "")).font(.callout)
                         if !runner.junkEps.isEmpty {
                             Text("碎料缺集（\(runner.junkEps.count) 集）· 逐集点开浏览器补漏：")
@@ -143,7 +144,8 @@ struct BatchSheet: View {
             .onAppear {
                 let rec = MixManifest.map(mix.id)
                 existing = rec.values.filter { SavePaths.exists(rel: $0) }.count
-                if mode < 0 { mode = isWebEngine ? 0 : (mix.freeDefault ? 0 : (EngineStore.current.isIfphp ? 2 : 0)) }
+                // v1.10.179 批量默认扛多平台API(svparse 不限量)；浏览器引擎或没配 svparse key 退内嵌
+                if mode < 0 { mode = (!isWebEngine && !KeyStore.value(for: .svparse).isEmpty) ? 1 : 0 }
                 subbed = SubscriptionStore.exists(mix.id)
             }
         }

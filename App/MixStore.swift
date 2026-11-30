@@ -13,7 +13,7 @@ struct MixData: Identifiable {
     let id: String          // mixID
     let name: String
     let eps: [MixEpisode]
-    var freeDefault: Bool = false   // 短剧升级来的合集：批量默认走大合集接口内嵌地址（0 配额）
+    var freeDefault: Bool = false   // 短剧升级合集标记(存档兼容)；v1.10.179 起批量默认改扛多平台API
 }
 
 enum MixAPI {
@@ -201,6 +201,21 @@ actor EpQueue {
     private var q: [MixEpisode]
     init(_ eps: [MixEpisode]) { q = eps }
     func take() -> MixEpisode? { q.isEmpty ? nil : q.removeFirst() }
+    func requeue(_ eps: [MixEpisode]) { q = eps + q }   // v1.10.179 卡片集打头回炉重下一轮
+}
+
+// v1.10.179 API路卡片计数器: 连吃两集卡片 = 接口方在发卡, 整批永久改道内嵌(省时不空转)
+actor CardMeter {
+    private var hits = 0
+    private var fellBack = false
+    func hit() -> Bool {            // 返回 true = 刚刚触发整批改道
+        guard !fellBack else { return false }
+        hits += 1
+        if hits >= 2 { fellBack = true; return true }
+        return false
+    }
+    func ok() { hits = 0 }
+    func fell() -> Bool { fellBack }
 }
 
 // MARK: - 批量执行器（v1.3.1：后台会话 + 4 workers + 3并发下载）
@@ -212,6 +227,7 @@ final class BatchRunner: ObservableObject {
     @Published var got = 0
     @Published var junk = 0    // 下发文件是卡片/空壳被拒收的集数
     @Published var junkEps: [MixEpisode] = []   // 缺片清单，供浏览器逐个补漏
+    @Published var switched = false   // v1.10.179 连吃两卡片已整批转内嵌
     @Published var skipped = 0
     @Published var failed = 0
     @Published var current = ""
@@ -225,7 +241,7 @@ final class BatchRunner: ObservableObject {
         phase = .running
         AppState.shared.keepAlive.start()   // 老 BGKeepAlive 补接线(批量本体是后台会话, 此为保险)
         await stopFlag.clear()
-        got = 0; skipped = 0; failed = 0; junk = 0; junkEps = []; total = 0
+        got = 0; skipped = 0; failed = 0; junk = 0; junkEps = []; switched = false; total = 0
         current = ""
 
         let rec = MixManifest.map(mix.id)
@@ -250,6 +266,7 @@ final class BatchRunner: ObservableObject {
         let queue = EpQueue(pendingList)
         let flags = stopFlag
         let slots = Slots(); let gate = ParseGate(); let health = EngineHealth()
+        let meter = CardMeter()   // v1.10.179 卡片计数器
 
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<min(4, pendingList.count) {
@@ -260,10 +277,12 @@ final class BatchRunner: ObservableObject {
                         if chk1 { break }
                         await self?.showCur(ep)
                         var dlURL: URL?
+                        var viaEngine = false   // v1.10.179 本轮是否API路取货
                         var useEngNow = realEngine
                         if useEngNow {
                             let dead = await health.dead()
-                            useEngNow = !dead
+                            let fell = await meter.fell()
+                            useEngNow = !dead && !fell   // v1.10.179 整批改道后不再走API
                         }
                         if useEngNow {
                             while CallStats.current().minute >= CallStats.limits.minute {
@@ -277,6 +296,7 @@ final class BatchRunner: ObservableObject {
                                     link: "https://www.douyin.com/video/\(ep.id)")
                                 dlURL = r.options.first?.url
                                 await health.reset()
+                                viaEngine = true   // v1.10.179 这单是API路下的
                             } catch {
                                 _ = await health.noteError()
                                 dlURL = ep.embedded    // 引擎故障退内嵌
@@ -293,12 +313,20 @@ final class BatchRunner: ObservableObject {
                             // 碎料保险：官方时长看着完整，下发文件却可能只有卡片/空壳
                             if sz < 7_000_000 {
                                 try? FileManager.default.removeItem(at: file)
-                                await self?.markJunk(ep)
+                                if viaEngine {
+                                    // v1.10.179 API路吃到卡片: 先退内嵌重下这一集; 连吃两集整批改道
+                                    let trip = await meter.hit()
+                                    if trip { await self?.noteSwitched() }
+                                    await queue.requeue([ep])
+                                } else {
+                                    await self?.markJunk(ep)   // 内嵌路也是卡片 = 真碎料, 记账待补
+                                }
                                 continue
                             }
                             let ok = SavePaths.write(file, rel: rel)
                             try? FileManager.default.removeItem(at: file)
                             if ok {
+                                if viaEngine { await meter.ok() }   // v1.10.179 API路交货成功清连续账
                                 await self?.persist(mix.id, ep.id, rel)
                                 await self?.addGot()
                             } else { await self?.addFail() }
@@ -323,6 +351,10 @@ final class BatchRunner: ObservableObject {
     private func markJunk(_ ep: MixEpisode) {
         junk += 1
         if !junkEps.contains(where: { $0.id == ep.id }) { junkEps.append(ep) }
+    }
+    private func noteSwitched() {   // v1.10.179 整批改道公告
+        switched = true
+        current = "⚠️ API 路连吃两集卡片 → 剩余集已自动转内嵌"
     }
     private func persist(_ mixID: String, _ epID: String, _ rel: String) { MixManifest.record(mixID, epID: epID, rel: rel) }
 }
