@@ -380,9 +380,8 @@ struct LibraryView: View {
                                     }
                                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)   // v175 选中描橙边
-                                        .strokeBorder(picked ? Color.orange : Color.primary.opacity(0.06),
-                                                      lineWidth: picked ? 2.5 : 0.5))
-                                    .shadow(color: Color.black.opacity(0.10), radius: 3, y: 2)   // v180 海报投影
+                                        .strokeBorder(picked ? Color.orange : Color.primary.opacity(0.10),
+                                                      lineWidth: picked ? 2.5 : 0.5))   // v181 影撤后描边补一档轮廓
                                 Text(Naming.beautify(v.title)).font(.system(size: 12, weight: .semibold)).lineLimit(2)
                                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32, alignment: .top)
                                     .foregroundStyle(.primary)   // v180 美容名两行定高
