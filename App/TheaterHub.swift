@@ -1316,8 +1316,7 @@ private struct Grid2Cards: View {
                             .foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                .buttonStyle(.plain)
-                .pressScale()   // v176 按压微动效
+                .buttonStyle(PressButtonStyle())   // v182 按压走系统链
                 .hgZoomSrc("grid" + s.id)
                 .onAppear { nearEnd(i) }
             }
@@ -1379,8 +1378,7 @@ struct Grid2Lite: View {
                             .foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                .buttonStyle(.plain)
-                .pressScale()   // v176 按压微动效
+                .buttonStyle(PressButtonStyle())   // v182 按压走系统链
                 .hgZoomSrc("lite" + c.sid)
                 .onAppear { nearEnd(i) }
             }

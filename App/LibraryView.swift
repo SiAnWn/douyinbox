@@ -387,8 +387,7 @@ struct LibraryView: View {
                                     .foregroundStyle(.primary)   // v180 美容名两行定高
                             }
                         }
-                        .buttonStyle(.plain)
-                        .pressScale()   // v176 按压微动效
+                        .buttonStyle(PressButtonStyle())   // v182 按压走系统链
                         .contextMenu {
                             Button { app.toggleFav(v.id) } label: {
                                 Label(app.favorites.contains(v.id) ? "取消收藏" : "收藏",

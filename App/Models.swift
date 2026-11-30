@@ -411,25 +411,16 @@ struct EmptyArt<Actions: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
-// v1.10.176 按压微动效: 全盒卡片门面, 按下缩一点松手弹簧回, 与滚动并行不打架
-struct PressScaleStyle: ViewModifier {
-    @State private var down = false
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(down ? 0.965 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.62), value: down)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { g in
-                        // 位移超阈=被滚动/翻页抢走手势, 主动放手防卡缩放(onCancelled 在包装链上不存在)
-                        if g.translation.width.magnitude + g.translation.height.magnitude > 44 { down = false }
-                        else if !down { down = true }
-                    }
-                    .onEnded { _ in down = false }
-            )
+// v1.10.182 按压微动效正解: 借 ButtonStyle 的 isPressed 走系统按钮按压链, 零自建手势。
+// 前案: v176 版用 DragGesture(minimumDistance:0) 做按压, iOS 27 的手势仲裁下它会把
+// 卡片所在 ScrollView 的纵向 pan 压死(藏/剧/场海报墙集体趴窝, 空白缝能滑卡上不能滑)。
+struct PressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.965 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.62), value: configuration.isPressed)
     }
 }
-extension View { func pressScale() -> some View { modifier(PressScaleStyle()) } }
 
 extension EmptyArt where Actions == EmptyView {
     init(_ icon: String, _ title: String, _ hint: String = "") {

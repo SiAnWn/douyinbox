@@ -340,12 +340,10 @@ struct ShelfGrid<Destination: View>: View {
                 ForEach(groups) { g in
                     if g.isPack {
                         Button { openPack = g } label: { cell(g.title, g.cover, "\(g.vols.count)季·\(g.epTotal)集", pack: true) }
-                            .buttonStyle(.plain)
-                            .pressScale()   // v176 按压微动效
+                            .buttonStyle(PressButtonStyle())   // v182 按压走系统链
                     } else if let s = g.vols.first {
                         NavigationLink(value: s) { cell(s.name, s.cover, "\(s.count)集", pack: false) }
-                            .buttonStyle(.plain)
-                            .pressScale()   // v176 按压微动效
+                            .buttonStyle(PressButtonStyle())   // v182 按压走系统链
                             // v1.10.90 人工认档钥匙: 红果改名上架的剧(云渺→云渺第一季)自动认不到, 长按你来点名
                             .contextMenu {
                                 Button { rebind = s } label: { Label("重新认档", systemImage: "text.magnifyingglass") }

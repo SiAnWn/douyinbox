@@ -253,8 +253,7 @@ struct ParseView: View {
                                     .font(.system(size: 9)).foregroundStyle(.secondary).frame(width: 92)
                                     .lineLimit(1).minimumScaleFactor(0.75)
                             }
-                        }.buttonStyle(.plain)
-                        .pressScale()   // v176 按压微动效
+                        }.buttonStyle(PressButtonStyle())   // v182 按压走系统链
                         .contextMenu {
                             Button { resumePlay(d, fromStart: true) } label: { Label("从头观看", systemImage: "play.from.start") }
                             if !d.sid.isEmpty {
