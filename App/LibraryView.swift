@@ -87,21 +87,46 @@ struct LibraryView: View {
         }
     }
 
-    private var poolSizeText: String {
+    // v1.10.180 统计卡: 总数大字橙 + 库容 + 本机占用比例条(顶替小灰字行)
+    private var statsCard: some View {
         let list = pool(kind)   // 统计跟随标签/搜索筛选
         let total = list.reduce(0) { $0 + $1.size }
         let free = (try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory()))?[.systemFreeSize] as? Int ?? 0
+        let frac = (total + free) > 0 ? min(max(Double(total) / Double(total + free), 0.015), 1) : 0
         let filtered = !filterTags.isEmpty || !search.isEmpty
-        let head = filtered ? "筛选出 \(list.count) 个" : "\(list.count) 个"
-        return "\(head) · 共 \(fmtGB(total)) · 本机剩 \(fmtGB(free))"
+        return HStack(spacing: 8) {
+            Text("\(list.count)")
+                .font(.system(size: 24, weight: .heavy)).foregroundStyle(.orange)
+                .minimumScaleFactor(0.6).lineLimit(1)
+            Text(filtered ? "个 · \(fmtGB(total)) · 筛选中" : "个 · \(fmtGB(total))")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 5) {
+                Text("本机剩 \(fmtGB(free))").font(.system(size: 11)).foregroundStyle(.secondary)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.gray.opacity(0.18))
+                        Capsule().fill(Color.orange)
+                            .frame(width: max(6, geo.size.width * CGFloat(frac)))
+                    }
+                }
+                .frame(width: 110, height: 5)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(Color(UIColor.secondarySystemBackground)))
+        .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 2)
     }
 
     private var chipRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let cnts = TagStore.counts(ids: Set(app.videos.map { $0.id }))   // v1.10.180 每标签在挂数
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("全部", on: filterTags.isEmpty) { filterTags = [] }
                 ForEach(tagChips, id: \.self) { t in
-                    chip(t, on: filterTags.contains(t)) {
+                    chip(t, count: cnts[t] ?? 0, on: filterTags.contains(t)) {
                         if filterTags.contains(t) { filterTags.remove(t) } else { filterTags.insert(t) }
                     }
                     .contextMenu {
@@ -121,6 +146,14 @@ struct LibraryView: View {
                         .overlay(Capsule().strokeBorder(Color.orange.opacity(0.6),
                                                         style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                 }.buttonStyle(.plain)
+                if !filterTags.isEmpty {   // v1.10.180 一键清空筛选
+                    Button { filterTags = [] } label: {
+                        Label("清空", systemImage: "xmark.circle.fill").font(.footnote)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Capsule().fill(Color.orange.opacity(0.13)))
+                    }
+                    .buttonStyle(.plain)
+                }
                 if filterTags.count > 1 {
                     Text("（任一命中）").font(.caption2).foregroundStyle(.secondary)
                 }
@@ -130,14 +163,21 @@ struct LibraryView: View {
         }
     }
 
-    private func chip(_ text: String, on: Bool, action: @escaping () -> Void) -> some View {
+    private func chip(_ text: String, count: Int = -1, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(text).font(.footnote)
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(on ? Color.orange   // v171 橙档统一: 蓝标签与全盒橙语言打架
-                               : Color(UIColor.tertiarySystemFill))   // 浅色/深色模式都清晰
-                .foregroundStyle(on ? Color.white : Color.primary)
-                .clipShape(Capsule())
+            HStack(spacing: 3) {
+                Text(text).font(.footnote)
+                if count >= 0 {   // v1.10.180 标签带在挂数
+                    Text("\(count)")
+                        .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(on ? Color.white.opacity(0.9) : Color.secondary)
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(on ? Color.orange   // v171 橙档统一: 蓝标签与全盒橙语言打架
+                           : Color(UIColor.tertiarySystemFill))   // 浅色/深色模式都清晰
+            .foregroundStyle(on ? Color.white : Color.primary)
+            .clipShape(Capsule())
         }.buttonStyle(.plain)
     }
 
@@ -174,9 +214,7 @@ struct LibraryView: View {
     var body: some View {
         Group {
             VStack(spacing: 0) {
-                Text(poolSizeText)
-                    .font(.caption2).foregroundStyle(.secondary)
-                    .padding(.top, 8).padding(.bottom, 2)
+                statsCard   // v1.10.180 统计卡上任
 
                 if kind == 0 { chipRow }   // 标签是视频的事, 音/藏页不摆
 
@@ -283,7 +321,7 @@ struct LibraryView: View {
             emptyState(kind)
         } else {
             ScrollView {
-                LazyVGrid(columns: cols, spacing: 10) {
+                LazyVGrid(columns: cols, spacing: 12) {
                     ForEach(page) { v in
                         let picked = selMode && sel.contains(v.id)   // v175b 拆引信: 勾选态提前算, 巨链里的双三元是噎死主凶
                         Button {
@@ -291,7 +329,7 @@ struct LibraryView: View {
                                 if sel.contains(v.id) { sel.remove(v.id) } else { sel.insert(v.id) }
                             } else { app.playInPlace(v) }
                         } label: {
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 5) {
                                 RowCover(v: v)
                                     .overlay(alignment: .topLeading) {
                                         if app.favorites.contains(v.id) {
@@ -340,11 +378,14 @@ struct LibraryView: View {
                                             }
                                         }
                                     }
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)   // v175 选中描橙边
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)   // v175 选中描橙边
                                         .strokeBorder(picked ? Color.orange : Color.primary.opacity(0.06),
                                                       lineWidth: picked ? 2.5 : 0.5))
-                                Text(Naming.beautify(v.title)).font(.system(size: 11, weight: .semibold)).lineLimit(1).foregroundStyle(.primary)   // v171 美容名
+                                    .shadow(color: Color.black.opacity(0.10), radius: 3, y: 2)   // v180 海报投影
+                                Text(Naming.beautify(v.title)).font(.system(size: 12, weight: .semibold)).lineLimit(2)
+                                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32, alignment: .top)
+                                    .foregroundStyle(.primary)   // v180 美容名两行定高
                             }
                         }
                         .buttonStyle(.plain)
@@ -589,9 +630,9 @@ struct ResBadge: View {
     var body: some View {
         Text(res)
             .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(red: 0.15, green: 0.09, blue: 0.0))   // v180 橙徽深字(浅色模式发虚案终治)
             .padding(.horizontal, 5).padding(.vertical, 2)
-            .background(Capsule().fill(.black.opacity(0.55)))
+            .background(Capsule().fill(Color.orange))
             .padding(5)
             .opacity(res.isEmpty ? 0 : 1)
             .task(id: v.url) {

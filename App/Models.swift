@@ -358,6 +358,16 @@ enum TagStore {
         var r = registry(); r.insert(tag); setRegistry(r)
     }
 
+    // v1.10.180 每个标签实际挂载的视频数(库页筛选胶囊带数)
+    static func counts(ids: Set<String>) -> [String: Int] {
+        var c: [String: Int] = [:]
+        for (id, ts) in dict() where ids.contains(id) {
+            for t in ts { c[t, default: 0] += 1 }
+        }
+        for t in registry() where c[t] == nil { c[t] = 0 }
+        return c
+    }
+
     // 库页顶部筛选：登记过的 + 实际在用的，全部可见
     static func chips(ids: Set<String>) -> [String] {
         var set = registry()

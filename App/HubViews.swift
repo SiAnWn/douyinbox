@@ -6,41 +6,47 @@ import SwiftUI
 struct StashHubView: View {
     @EnvironmentObject var app: AppState
     @State private var seg = 0
+    // v1.10.180 五段页签字面
+    private let segNames = ["影", "剧", "音", "藏", "私"]
+    private let segIcons = ["film", "rectangle.stack", "music.note", "star.fill", "lock.fill"]
 
     var body: some View {
         // v1.10.104 摘掉自带 NavigationStack: 现在挂在场栈里(push 目的地), 防双层套娃
         VStack(spacing: 0) {
-            // v1.10.165 分栏大字化(用户"164 两格挤左边不够大气"): 影/剧各占半屏 18 大字
-            // + 橙下划线; 更多缩成右端小圆钮, 配角段激活时圆钮变橙底白字段名一点即切
+            // v1.10.180 五段胶囊滑条(用户"影剧孤零零"): 全段上台面, 图标+字,
+            // 选中白胶囊橙字轻投影, 换段弹性滑动
             HStack(spacing: 0) {
-                bigTab("影", 0)
-                bigTab("剧", 1)
-                Menu {
-                    Button { seg = 0 } label: { menuRow("影片", seg == 0) }
-                    Button { seg = 1 } label: { menuRow("短剧", seg == 1) }
-                    Divider()
-                    Button { seg = 2 } label: { menuRow("音频", seg == 2) }
-                    Button { seg = 3 } label: { menuRow("收藏", seg == 3) }
-                    Button { seg = 4 } label: { menuRow("私密", seg == 4) }
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(seg >= 2 ? Color.orange : Color.gray.opacity(0.14))
-                            .frame(width: 34, height: 34)
-                        if seg >= 2 {
-                            Text(backSegName).font(.system(size: 14, weight: .heavy))
-                                .foregroundStyle(.white)
-                        } else {
-                            Image(systemName: "ellipsis")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(.secondary)
+                ForEach(0..<5, id: \.self) { i in
+                    Button {
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { seg = i }
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: segIcons[i])
+                                .font(.system(size: 13, weight: .semibold))
+                            Text(segNames[i])
+                                .font(.system(size: 11, weight: seg == i ? .bold : .medium))
                         }
+                        .foregroundStyle(seg == i ? Color.orange : Color.secondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .background {
+                            if seg == i {
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .fill(Color(UIColor.secondarySystemBackground))
+                                    .shadow(color: Color.black.opacity(0.12), radius: 3, y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
-                .padding(.trailing, 14)
             }
-            .padding(.top, 6)
-            .padding(.bottom, 2)
+            .padding(3)
+            .background(RoundedRectangle(cornerRadius: 21, style: .continuous)
+                .fill(Color.gray.opacity(0.13)))
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
 
             Group {
                 switch seg {
@@ -57,26 +63,7 @@ struct StashHubView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    // 半屏大字档: 选中=黑体大字+橙下划线, 未选=灰字无杠(小红书/红果大分栏语系)
-    private func bigTab(_ name: String, _ tag: Int) -> some View {
-        Button { seg = tag } label: {
-            VStack(spacing: 7) {
-                Text(name).font(.system(size: 18, weight: seg == tag ? .bold : .medium))
-                    .foregroundStyle(seg == tag ? Color.primary : Color.secondary)
-                Capsule()
-                    .fill(seg == tag ? Color.orange : Color.clear)
-                    .frame(width: 22, height: 3)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-    private func menuRow(_ name: String, _ on: Bool) -> some View {
-        HStack { Text(name); if on { Image(systemName: "checkmark") } }
-    }
-    private var backSegName: String {
-        switch seg { case 2: return "音"; case 3: return "★"; case 4: return "私"; default: return "更多" }
-    }
+    // v1.10.180 bigTab/menuRow/backSegName 退役: 五段胶囊滑条接管
 }
 
 
