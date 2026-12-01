@@ -25,6 +25,7 @@ targets:
     sources:
       - path: Share
       - path: App/IslandKit.swift
+      - path: App/Ledger.swift
       - path: App/Models.swift
       - path: App/DouyinAPI.swift
       - path: App/Engines.swift
@@ -53,6 +54,7 @@ targets:
     sources:
       - path: Widget
       - path: App/IslandKit.swift
+      - path: App/Ledger.swift
       - path: App/Models.swift
       - path: App/DouyinAPI.swift
       - path: App/Engines.swift
