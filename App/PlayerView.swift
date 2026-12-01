@@ -11,32 +11,33 @@ enum ProgressStore {
     private static var progF: [String: Double] { Ledger.decoded("progF", [String: Double].self) ?? [:] }
     private static var watch: [String: Double] { Ledger.decoded("watch", [String: Double].self) ?? [:] }
 
-    static func get(_ id: String) -> Double { prog[id] ?? 0 }
+    // v1.10.186 钥匙去门牌: 账本全存 Documents 相对路径, 重装换 UUID 门牌不再丢账
+    static func get(_ id: String) -> Double { prog[Ledger.normID(id)] ?? 0 }
     static func set(_ id: String, _ t: Double) {
-        var m = prog; m[id] = t
+        var m = prog; m[Ledger.normID(id)] = t
         Ledger.putMap("prog", m)
         markWatch(id)   // v1.10.170 每次存进度顺手记一笔"最后看过"时刻(拾页接着看排序用)
     }
     static func clear(_ id: String) {
-        var m = prog; m.removeValue(forKey: id)
+        var m = prog; m.removeValue(forKey: Ledger.normID(id))
         Ledger.putMap("prog", m)
-        var f = progF; f.removeValue(forKey: id)
+        var f = progF; f.removeValue(forKey: Ledger.normID(id))
         Ledger.putMap("progF", f)   // v178 分率同穴同清
     }
 
     // v1.10.178 看一半分率: 单独存百分比(封顶1, 播完记1), 影卡封面进度线用
     static func setFrac(_ id: String, _ f: Double) {
-        var m = progF; m[id] = min(max(f, 0.01), 1)
+        var m = progF; m[Ledger.normID(id)] = min(max(f, 0.01), 1)
         Ledger.putMap("progF", m)
     }
-    static func frac(_ id: String) -> Double? { progF[id] }
+    static func frac(_ id: String) -> Double? { progF[Ledger.normID(id)] }
     // v1.10.83 分得清"没播过"与"播完清零"(get 两头都是 0)
-    static func has(_ id: String) -> Bool { prog[id] != nil }
+    static func has(_ id: String) -> Bool { prog[Ledger.normID(id)] != nil }
 
     // v1.10.170 最近观看账本: [视频id: epoch秒], 滚动封顶 400 条
     private static func markWatch(_ id: String) {
         var m = watch
-        m[id] = Date().timeIntervalSince1970
+        m[Ledger.normID(id)] = Date().timeIntervalSince1970
         if m.count > 400 {
             m = Dictionary(uniqueKeysWithValues: Array(m.sorted { $0.value > $1.value }.prefix(400)))
         }
@@ -470,7 +471,7 @@ struct PlayerView: View {
     @ViewBuilder private func topBar(_ cur: VideoItem) -> some View {
         HStack {
             Button { app.toggleFav(cur.id) } label: {
-                Image(systemName: app.favorites.contains(cur.id) ? "star.fill" : "star")
+                Image(systemName: app.favHas(cur.id) ? "star.fill" : "star")
                     .font(.title2).foregroundStyle(.white).shadow(radius: 3)
             }
             Spacer()
@@ -669,8 +670,8 @@ struct InlinePlayer: View {
                             }
                             Spacer(minLength: 6)
                             VStack(spacing: 12) {
-                                inlineRail(app.favorites.contains(shown.id) ? "star.fill" : "star",
-                                           "收藏", app.favorites.contains(shown.id)) {
+                                inlineRail(app.favHas(shown.id) ? "star.fill" : "star",
+                                           "收藏", app.favHas(shown.id)) {
                                     app.toggleFav(shown.id)
                                 }
                                 if eps != nil {
@@ -931,8 +932,8 @@ struct EpisodePlayer: View {
                                 }
                                 Spacer(minLength: 6)
                                 VStack(spacing: 12) {
-                                    railBtn(app.favorites.contains(items[index].id) ? "star.fill" : "star",
-                                            "收藏", app.favorites.contains(items[index].id)) {
+                                    railBtn(app.favHas(items[index].id) ? "star.fill" : "star",
+                                            "收藏", app.favHas(items[index].id)) {
                                         app.toggleFav(items[index].id)
                                     }
                                     railBtn("square.grid.2x2", "选集", false) { showEpSheet = true }

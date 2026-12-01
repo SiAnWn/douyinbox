@@ -55,6 +55,12 @@ struct SettingsView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
+                // v1.10.186 盒账本体检: 大小/类数/上次落盘, 账本异动一眼见
+                Section("盒账本") {
+                    Text("进度/收藏/标签/最近观看都记在/Documents/box_ledger.json(与视频同领地, 版本更新不丢) · \(Ledger.diag)")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
                 if let dbg = UserDefaults.standard.string(forKey: "boxIslandDiag") {
                     Section("岛诊断") {
                         Text(dbg).font(.caption2).foregroundStyle(.secondary)

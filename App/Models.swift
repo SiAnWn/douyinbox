@@ -264,14 +264,23 @@ enum TagStore {
     private static let regKey = "tagRegistryV1"
     static let suggestions = ["跳舞", "搞笑", "知识", "音乐", "游戏", "生活", "影视", "其他"]
 
+    // v1.10.186 钥匙去门牌: 读到含旧 UUID 全路径就归一并表(并集去重), 顺手自愈回写
     private static func dict() -> [String: [String]] {
-        Ledger.decoded("videoTags", [String: [String]].self) ?? [:]
+        let raw = Ledger.decoded("videoTags", [String: [String]].self) ?? [:]
+        var m = [String: Set<String]>(); var dirty = false
+        for (k, v) in raw {
+            let nk = Ledger.normID(k)
+            if nk != k { dirty = true }
+            m[nk, default: []].formUnion(v)
+        }
+        if dirty { save(m.mapValues { Array($0).sorted() }) }
+        return m.mapValues { Array($0).sorted() }
     }
     private static func save(_ d: [String: [String]]) { Ledger.putMap("videoTags", d) }
 
     // 独立标签登记簿（建了没用上也保留）
     private static func registry() -> Set<String> {
-        Set(Ledger.decoded("tagRegistryV1", [String].self) ?? [])
+        Set(Ledger.decoded("tagRegistryV1", [String].self) ?? [])   // v186 注册表存标签名本无路径事
     }
     private static func setRegistry(_ s: Set<String>) {
         Ledger.putMap("tagRegistryV1", Array(s))

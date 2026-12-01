@@ -77,7 +77,7 @@ struct ParseView: View {
                 if ProgressStore.has(v.id) {
                     watched += 1
                     if ProgressStore.get(v.id) > 2 { partial = i } else { lastDone = i }
-                    if let w = wmap[v.id] { lw = max(lw, Date(timeIntervalSince1970: w)) }
+                    if let w = wmap[Ledger.normID(v.id)] { lw = max(lw, Date(timeIntervalSince1970: w)) }   // v186 去门牌
                 }
             }
             let resume = partial >= 0 ? partial

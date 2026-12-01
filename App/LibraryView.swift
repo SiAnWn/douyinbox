@@ -36,7 +36,7 @@ struct LibraryView: View {
         var list: [VideoItem]
         switch kind {
         case 2:  list = app.videos.filter { $0.isAudio }
-        case 3:  list = app.videos.filter { app.favorites.contains($0.id) }
+        case 3:  list = app.videos.filter { app.favHas($0.id) }
         default: list = app.videos.filter { !$0.isAudio }
         }
         if !filterTags.isEmpty {
@@ -72,7 +72,7 @@ struct LibraryView: View {
 
     private var vidCount: Int { app.videos.filter { !$0.isAudio }.count }
     private var audCount: Int { app.videos.filter { $0.isAudio }.count }
-    private var favCount: Int { app.videos.count { app.favorites.contains($0.id) } }
+    private var favCount: Int { app.videos.count { app.favHas($0.id) } }
     private var tagChips: [String] { TagStore.chips(ids: Set(app.videos.map { $0.id })) }
 
     // v1.10.164 标签改名工单状态
@@ -194,7 +194,7 @@ struct LibraryView: View {
                 for v in pool(kind) { sel.insert(v.id) }
             } label: { Text("全选").font(.system(size: 13, weight: .semibold)) }
             Button {
-                for id in sel where !app.favorites.contains(id) { app.toggleFav(id) }
+                for id in sel where !app.favHas(id) { app.toggleFav(id) }
             } label: { Image(systemName: "star.fill") }
             Button { batchTagName = ""; batchTagShow = true } label: { Image(systemName: "tag.fill") }
             Button { batchDelShow = true } label: { Image(systemName: "trash") }
@@ -332,7 +332,7 @@ struct LibraryView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 RowCover(v: v)
                                     .overlay(alignment: .topLeading) {
-                                        if app.favorites.contains(v.id) {
+                                        if app.favHas(v.id) {
                                             Image(systemName: "star.fill")
                                                 .font(.caption).foregroundStyle(.pink)
                                                 .padding(6)
@@ -388,8 +388,8 @@ struct LibraryView: View {
                         .buttonStyle(PressButtonStyle())   // v182 按压走系统链
                         .contextMenu {
                             Button { app.toggleFav(v.id) } label: {
-                                Label(app.favorites.contains(v.id) ? "取消收藏" : "收藏",
-                                      systemImage: app.favorites.contains(v.id) ? "star.slash" : "star")
+                                Label(app.favHas(v.id) ? "取消收藏" : "收藏",
+                                      systemImage: app.favHas(v.id) ? "star.slash" : "star")
                             }
                             if !v.isAudio {
                                 Button { app.extractAudio(v) } label: {

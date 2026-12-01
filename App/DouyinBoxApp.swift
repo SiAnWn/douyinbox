@@ -156,11 +156,20 @@ final class AppState: ObservableObject {
         subs = list
     }
 
-    func loadFav() { favorites = Set(Ledger.decoded("favorites", [String].self) ?? []) }   // v184 收藏入文件账
+    // v1.10.186 收藏判定的统一门口: 调用方全丢绝对路径, 这里去门牌再查(账本存相对路径)
+    func favHas(_ id: String) -> Bool { favorites.contains(Ledger.normID(id)) }
+    func loadFav() {
+        // v1.10.186 收藏钥匙去门牌(UUID 全路径归一), 老账原样回魂
+        let raw = Ledger.decoded("favorites", [String].self) ?? []
+        let n = Set(raw.map(Ledger.normID))
+        favorites = n
+        if n != Set(raw) { saveFav() }
+    }
     private func saveFav() { Ledger.putMap("favorites", Array(favorites)) }
 
     func toggleFav(_ id: String) {
-        if favorites.contains(id) { favorites.remove(id) } else { favorites.insert(id) }
+        let nid = Ledger.normID(id)   // v186 去门牌
+        if favorites.contains(nid) { favorites.remove(nid) } else { favorites.insert(nid) }
         saveFav()
     }
 
@@ -191,7 +200,7 @@ final class AppState: ObservableObject {
     func deleteVideo(_ v: VideoItem) {
         try? FileManager.default.removeItem(at: v.url)
         ProgressStore.clear(v.id)
-        if favorites.contains(v.id) { favorites.remove(v.id); saveFav() }
+        if favorites.contains(Ledger.normID(v.id)) { favorites.remove(Ledger.normID(v.id)); saveFav() }   // v186 去门牌
         if current?.id == v.id { current = nil }
         videos.removeAll { $0.id == v.id }
         albums.removeAll { $0.id == v.url.deletingLastPathComponent().path }
@@ -258,6 +267,7 @@ struct DouyinBoxApp: App {
                 .environmentObject(app)
                 .onAppear {
                     HGCrash.install()
+                    Ledger.reviveAll()   // v1.10.186 开机复活旧账(UUID钥匙归一)+体检上报
                     // v1.10.184 退后台/锁屏前把盒账本落盘(2s 防抖班车之外再加一道保险)
                     NotificationCenter.default.addObserver(
                         forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in

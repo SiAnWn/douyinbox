@@ -1,30 +1,36 @@
 import Foundation
 
-// MARK: - 盒账本 (v1.10.184 迁账大案)
-// 病根: LCSign 重签覆盖安装会把 UserDefaults 整箱蒸发(观看进度/收藏/标签/最近观看/
-// 追更订阅/书签/已下账 全灭), 而视频文件领地却安然无恙 —— 说明文件活着、defaults 死。
-// 药方: 所有"资产账本"搬进 Documents/box_ledger.json —— 跟视频同一块安全领地,
-// 覆盖装版本动不到它。UserDefaults 只留作 v184 首启的一次性移民通道。
-// 开关类偏好(libSort/islandOn 等)丢了自动回默认, 不值搬家。
+// MARK: - 盒账本 (v1.10.186 改判大案)
+// 病历翻案: 账本从来没丢(defaults 与文件双活, 文件里躺着 1083 条进度=尸骨堆积明证)——
+// 丢的是"对上号": iOS 每次重装给沙盒 Application/<UUID> 换门牌, 账本钥匙是全路径,
+// 每装一版钥匙全换新, 旧账集体变孤儿。根治三件套:
+// ① 钥匙统一去门牌化(存 Documents/ 之后的相对路径, 重装随便换)
+// ② 开机自动复活: 旧绝对路径账归一化并表去重压缩(用户资产原样回魂, 账本顺带减肥)
+// ③ 每次记账同步落盘(不等防抖班车) + UserDefaults 影子双领地 + 设置页体检行
 enum Ledger {
     private static let lock = NSLock()
     private static var mem: [String: Data]?
     private static var decodedCache: [String: Any] = [:]
     private static var flushGen = 0
     private static var scheduled = false
+    static var diag = "未扫描"
 
-    private static var fileURL: URL {
+    static var fileURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("box_ledger.json")
     }
 
-    // 一次性移民: 旧容器(v184 之前的同装)里 UserDefaults 还活着时把账捞进文件
+    // 去门牌钥匙: /private/var/.../Application/<UUID>/Documents/xxx -> xxx
+    static func normID(_ id: String) -> String {
+        if let r = id.range(of: "/Documents/") { return String(id[r.upperBound...]) }
+        return id
+    }
+
+    // 一次性移民: 旧容器里 UserDefaults 散账捞进文件账(v184 机制保留)
     private static func migrate(_ m: inout [String: Data]) -> Bool {
         let ud = UserDefaults.standard
         let allKeys = ud.dictionaryRepresentation().keys
         var changed = false
-
-        // 逐键进度 → map 账
         if m["prog"] == nil || m["progF"] == nil {
             var prog = [String: Double](); var progF = [String: Double]()
             for k in allKeys where k.hasPrefix("prog_") || k.hasPrefix("progF_") {
@@ -40,7 +46,6 @@ enum Ledger {
            let j = try? JSONSerialization.data(withJSONObject: d) {
             m["watch"] = j; changed = true
         }
-        // 单键账(值本就是 plist 结构或 Data)
         let direct: [(String, String)] = [
             ("favorites", "favorites"), ("videoTags", "videoTags"), ("tagRegistryV1", "tagRegistryV1"),
             ("mixSubsV1", "mixSubsV1"), ("boxBookmarksV1", "boxBookmarksV1"), ("downloadedMap", "downloadedMap"),
@@ -51,7 +56,6 @@ enum Ledger {
             else if JSONSerialization.isValidJSONObject(o),
                     let j = try? JSONSerialization.data(withJSONObject: o) { m[pair.1] = j; changed = true }
         }
-        // 每 mix 已下账归并
         if m["mixdl"] == nil {
             var all = [String: [String: String]]()
             for k in allKeys where k.hasPrefix("mixdl_") {
@@ -59,7 +63,6 @@ enum Ledger {
             }
             if !all.isEmpty { m["mixdl"] = try? JSONEncoder().encode(all); changed = true }
         }
-        // 引擎手填 key(重装要用户重输很烦)
         if m["apiKeys"] == nil {
             var ks = [String: String]()
             if let s = ud.string(forKey: "svApiKey") { ks["svApiKey"] = s }
@@ -76,38 +79,30 @@ enum Ledger {
             m = (try? JSONDecoder().decode([String: Data].self, from: d)) ?? [:]
         }
         let migrated = migrate(&m)
-        mem = m
-        if migrated { writeNow() }   // 移民当刻落盘, 不给二次蒸发留窗口
-    }
-
-    private static func writeNow() {
-        // 调用方持锁或已确保 mem 就绪; 这里只负责序列化+原子落盘
-        let snap = mem ?? [:]
-        guard let out = try? JSONEncoder().encode(snap) else { return }
-        let tmp = fileURL.appendingPathExtension("tmp")
-        try? out.write(to: tmp, options: .atomic)
-        if FileManager.default.fileExists(atPath: fileURL.path) {
-            try? FileManager.default.removeItem(at: fileURL)
+        // 影子兜底: 文件缺的槽从 UserDefaults 影子键捡回(双领地互为镜像, 谁活着都能开机)
+        var shadowHit = false
+        for slot in ["prog", "progF", "watch", "favorites", "videoTags", "tagRegistryV1",
+                     "mixSubsV1", "boxBookmarksV1", "downloadedMap", "mixdl", "apiKeys"]
+        where m[slot] == nil {
+            if let d = UserDefaults.standard.data(forKey: "led_" + slot) { m[slot] = d; shadowHit = true }
         }
-        do { try FileManager.default.moveItem(at: tmp, to: fileURL) }
-        catch { try? out.write(to: fileURL, options: .atomic) }   // 首启或移动失败: 直写兜底
+        mem = m
+        if migrated || shadowHit { writeNowThreadSafe() }
     }
 
     private static func scheduleFlush() {
         flushGen += 1
         let myGen = flushGen
-        if scheduled { return }   // 已有班车: 2 秒后统一落盘(高频进度写不逐次 IO)
+        if scheduled { return }
         scheduled = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
             lock.lock(); scheduled = false
             if flushGen == myGen {
-                let snap = mem
                 lock.unlock()
-                _ = snap
                 writeNowThreadSafe()
             } else {
                 lock.unlock()
-                scheduleFlush()   // 又有新账: 续一班
+                scheduleFlush()
             }
         }
     }
@@ -117,24 +112,31 @@ enum Ledger {
         let snap = mem
         lock.unlock()
         guard let snap = snap, let out = try? JSONEncoder().encode(snap) else { return }
-        let tmp = fileURL.appendingPathExtension("tmp")
+        let file = fileURL
+        let tmp = file.appendingPathExtension("tmp")
+        var err: Error?
         try? out.write(to: tmp, options: .atomic)
-        if FileManager.default.fileExists(atPath: fileURL.path) {
-            try? FileManager.default.removeItem(at: fileURL)
+        if FileManager.default.fileExists(atPath: file.path) {
+            do { try FileManager.default.removeItem(at: file) } catch { err = error }
         }
-        do { try FileManager.default.moveItem(at: tmp, to: fileURL) }
-        catch { try? out.write(to: fileURL, options: .atomic) }
+        if err == nil {
+            do { try FileManager.default.moveItem(at: tmp, to: file) }
+            catch { try? out.write(to: file, options: .atomic) }
+        } else {
+            try? out.write(to: file, options: .atomic)
+        }
+        // 体检留痕(成/败都记, HGTrail 里可查)
+        let sz = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int ?? -1
+        HGTrail.note(sz >= 0 ? "ledger flush ok \(sz)B slots=\(snap.count)"
+                             : "ledger flush FAIL size=\(sz) out=\(out.count)")
     }
 
-    // 回主界面/退后台/将挂起: 立刻落盘
     static func flushNow() {
-        DispatchQueue.main.async {
-            lock.lock()
-            let snap = mem
-            lock.unlock()
-            guard snap != nil else { return }
-            writeNowThreadSafe()
-        }
+        lock.lock()
+        let snap = mem
+        lock.unlock()
+        guard snap != nil else { return }
+        writeNowThreadSafe()
     }
 
     // MARK: 对外账本接口
@@ -150,7 +152,9 @@ enum Ledger {
         mem?[key] = data
         decodedCache[key] = nil
         lock.unlock()
-        scheduleFlush()
+        UserDefaults.standard.set(data, forKey: "led_" + key)   // 影子双领地
+        writeNowThreadSafe()   // v186 同步落盘, 不给挂起/替换留蒸发窗
+        scheduleFlush()        // 班车仍作兜底(合并连写省 IO)
     }
 
     static func decoded<T: Decodable>(_ key: String, _ t: T.Type) -> T? {
@@ -167,7 +171,6 @@ enum Ledger {
         put(key, d)
     }
 
-    // 引擎手填 key 专用小账
     static func keyValue(_ name: String) -> String? {
         decoded("apiKeys", [String: String].self)?[name]
     }
@@ -175,5 +178,64 @@ enum Ledger {
         var ks = decoded("apiKeys", [String: String].self) ?? [:]
         ks[name] = value
         putMap("apiKeys", ks)
+    }
+
+    // MARK: v1.10.186 旧账复活: UUID 全路径钥匙 -> Documents 相对钥匙, 并表去重
+    // 开机主线程调一次(读方各自也归一, 双保险; 这里负责回写清理+体检上报)
+    static func reviveAll() {
+        func mergeNum(_ key: String) {
+            let raw = decoded(key, [String: Double].self) ?? [:]
+            guard !raw.isEmpty else { return }
+            var m = [String: Double](); var dirty = false
+            for (k, v) in raw {
+                let nk = normID(k)
+                if nk != k { dirty = true }
+                if let old = m[nk] { m[nk] = max(old, v) } else { m[nk] = v }
+            }
+            if dirty { putMap(key, m) }
+        }
+        mergeNum("prog"); mergeNum("progF"); mergeNum("watch")
+        // 标签并表
+        let tagsRaw = decoded("videoTags", [String: [String]].self) ?? [:]
+        if !tagsRaw.isEmpty {
+            var m = [String: Set<String]](); var dirty = false
+            for (k, v) in tagsRaw {
+                let nk = normID(k)
+                if nk != k { dirty = true }
+                m[nk, default: []].formUnion(v)
+            }
+            if dirty { putMap("videoTags", m.mapValues { Array($0).sorted() }) }
+        }
+        // 收藏并表
+        let favRaw = decoded("favorites", [String].self) ?? []
+        if !favRaw.isEmpty {
+            let n = Set(favRaw.map(normID))
+            if n != Set(favRaw) { putMap("favorites", Array(n).sorted()) }
+        }
+        invalidateCaches()
+        bootReport()
+    }
+
+    private static func invalidateCaches() {
+        lock.lock()
+        decodedCache = [:]
+        lock.unlock()
+    }
+
+    // 体检: 账本大小/槽数/最后落盘时间 -> 设置页 + HGTrail
+    static func bootReport() {
+        Task.detached(priority: .utility) {
+            let file = fileURL
+            let att = try? FileManager.default.attributesOfItem(atPath: file.path)
+            let sz = att?[.size] as? Int ?? -1
+            let mod = att?[.modificationDate] as? Date
+            var slots = "?"
+            if let d = try? Data(contentsOf: file),
+               let m = try? JSONDecoder().decode([String: Data].self, from: d) { slots = "\(m.count)" }
+            let stamp = mod.map { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f.string(from: $0) } ?? "?"
+            let line = "文件 \(max(sz, 0) / 1024)KB · \(slots) 类账 · 上次落盘 \(stamp)"
+            diag = line
+            HGTrail.note("ledger boot " + line)
+        }
     }
 }
