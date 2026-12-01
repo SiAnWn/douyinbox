@@ -232,7 +232,7 @@ final class AppState: ObservableObject {
                 session.exportAsynchronously { c.resume() }
             }
             if session.status == .completed {
-                extractNote = "音频已生成，去「库→音频」翻看"
+                extractNote = "音频已生成（存视频同目录，App 内不列表展示，可在系统「文件」里查看）"
             } else {
                 try? FileManager.default.removeItem(at: dest)
                 extractNote = "提取失败：\(session.error?.localizedDescription ?? "未知错误")"

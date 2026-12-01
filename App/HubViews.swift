@@ -7,8 +7,10 @@ struct StashHubView: View {
     @EnvironmentObject var app: AppState
     @State private var seg = 0
     // v1.10.180 五段页签字面
-    private let segNames = ["影", "剧", "音", "藏", "私"]
-    private let segIcons = ["film", "rectangle.stack", "music.note", "star.fill", "lock.fill"]
+    // v1.10.187 用户点单: 画廊回銮(图一直在Documents/画廊/一张没丢), 音频段谢幕
+    // (提取音频功能保留, m4a 照生成存视频同目录, 只是 app 内不再列表展示, 文件App可见)
+    private let segNames = ["影", "剧", "画", "藏", "私"]
+    private let segIcons = ["film", "rectangle.stack", "photo.stack", "star.fill", "lock.fill"]
 
     var body: some View {
         // v1.10.104 摘掉自带 NavigationStack: 现在挂在场栈里(push 目的地), 防双层套娃
@@ -52,7 +54,7 @@ struct StashHubView: View {
                 switch seg {
                 case 0: LibraryView(kind: 0)
                 case 1: DramaView()
-                case 2: LibraryView(kind: 2)
+                case 2: GalleryHomeView()   // v1.10.187 画廊段回銮(图叻所存图集在此见)
                 case 3: LibraryView(kind: 3)
                 case 4: PrivateView()
                 default: LibraryView(kind: 0)
