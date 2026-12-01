@@ -2374,7 +2374,12 @@ struct TheaterDetailView: View {
     }
 
     private func scanHave(_ title: String) {
-        let dir = SavePaths.docs.appendingPathComponent("短剧/\(title)")
+        // v1.10.193 大扫除补漏: 绿章/已存数认红果短剧新柜(与存盘同 sanitize 口径), 旧柜"短剧"兜底兼容
+        let safe = Naming.sanitize(title)
+        var dir = SavePaths.docs.appendingPathComponent("红果短剧/\(safe)")
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            dir = SavePaths.docs.appendingPathComponent("短剧/\(safe)")
+        }
         guard let fs = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else {
             have = []; resumeIdx = nil; feedPage = nil
             return

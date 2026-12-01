@@ -122,7 +122,7 @@ enum SavePaths {
         FileManager.default.fileExists(atPath: docs.appendingPathComponent(rel).path)
     }
     @discardableResult
-    static func write(_ file: URL, rel: String) -> Bool {   // rel 如 "短剧/王某/01_x.mp4" 或 "x.mp4"(库)
+    static func write(_ file: URL, rel: String) -> Bool {   // rel 如 "红果短剧/王某/01_x.mp4" 或 "抖音视频/x.mp4"
         let dest = docs.appendingPathComponent(rel)
         try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: dest)

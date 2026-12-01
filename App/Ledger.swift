@@ -296,6 +296,14 @@ enum Ledger {
         }
         // 5) 账本书签同步改写
         rewriteLayoutKeys()
+        // 6) v193 驱逐搬空后的旧门牌鬼城(含 v189~192 期间下载误造的 短剧/ 新空壳)
+        for ghost in ["短剧", "画廊"] {
+            let g = dir(ghost)
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: g.path, isDirectory: &isDir), isDir.boolValue else { continue }
+            let left = (try? fm.contentsOfDirectory(at: g, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+            if left.isEmpty { try? fm.removeItem(at: g) }
+        }
         Ledger.trailLog?("layout swept")
     }
 

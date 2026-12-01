@@ -866,7 +866,7 @@ struct ParseView: View {
             // v1.10.123 下载与弹幕/档案并行(用户金点子): 下载吃 CDN 带宽、取址吃接口、弹幕吃列表口,
             // 三线互不抢道 → 收割提前发车, 下载多少分钟弹幕就白飘多少分钟, 收尾不再干等
             HGTrail.note("hgrun early sid=\(sid) n=\(n)")
-            let earlyDir = SavePaths.docs.appendingPathComponent("短剧/\(seriesName)", isDirectory: true)
+            let earlyDir = SavePaths.docs.appendingPathComponent("红果短剧/\(seriesName)", isDirectory: true)   // v193 档案与视频同柜
             let earlyPairs = all.filter { $0.playable && $0.number > 0 }.map { (num: $0.number, id: $0.id) }
             // v1.10.154: 冲刺礼让位下载(14:35判每集慢的共犯之一=开局6s并发冲刺抢道),
             // 下载先滚9秒再起弹幕/档案, 那时首集已入库, 抢道也抢不过几毫秒
@@ -1172,7 +1172,7 @@ struct QualitySheet: View {
                         Picker("存入位置", selection: $target) {
                             Text("抖音视频").tag(0)   // v189 单集架
                             Text("私密/\(author)").tag(1)
-                            Text("短剧/\(author)").tag(2)
+                            Text("红果短剧/\(author)").tag(2)   // v193 改口
                         }
                         .pickerStyle(.segmented)
                     }
