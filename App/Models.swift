@@ -265,16 +265,16 @@ enum TagStore {
     static let suggestions = ["跳舞", "搞笑", "知识", "音乐", "游戏", "生活", "影视", "其他"]
 
     private static func dict() -> [String: [String]] {
-        (UserDefaults.standard.dictionary(forKey: key) as? [String: [String]]) ?? [:]
+        Ledger.decoded("videoTags", [String: [String]].self) ?? [:]
     }
-    private static func save(_ d: [String: [String]]) { UserDefaults.standard.set(d, forKey: key) }
+    private static func save(_ d: [String: [String]]) { Ledger.putMap("videoTags", d) }
 
     // 独立标签登记簿（建了没用上也保留）
     private static func registry() -> Set<String> {
-        Set(UserDefaults.standard.stringArray(forKey: regKey) ?? [])
+        Set(Ledger.decoded("tagRegistryV1", [String].self) ?? [])
     }
     private static func setRegistry(_ s: Set<String>) {
-        UserDefaults.standard.set(Array(s), forKey: regKey)
+        Ledger.putMap("tagRegistryV1", Array(s))
     }
 
     @discardableResult

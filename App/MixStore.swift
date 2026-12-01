@@ -113,11 +113,13 @@ enum MixAPI {
 // MARK: - 断点/追更清单：mixID -> [集ID: 相对路径]
 enum MixManifest {
     static func map(_ mixID: String) -> [String: String] {
-        (UserDefaults.standard.dictionary(forKey: "mixdl_\(mixID)") as? [String: String]) ?? [:]
+        Ledger.decoded("mixdl", [String: [String: String]].self)?[mixID] ?? [:]
     }
     static func record(_ mixID: String, epID: String, rel: String) {
         var m = map(mixID); m[epID] = rel
-        UserDefaults.standard.set(m, forKey: "mixdl_\(mixID)")
+        var all = Ledger.decoded("mixdl", [String: [String: String]].self) ?? [:]
+        all[mixID] = m
+        Ledger.putMap("mixdl", all)
     }
 }
 

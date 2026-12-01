@@ -15,12 +15,12 @@ struct SubData: Codable, Identifiable, Hashable {
 enum SubscriptionStore {
     private static let key = "mixSubsV1"
     static func all() -> [SubData] {
-        guard let d = UserDefaults.standard.data(forKey: key),
+        guard let d = Ledger.get(key),
               let list = try? JSONDecoder().decode([SubData].self, from: d) else { return [] }
         return list
     }
     static func save(_ list: [SubData]) {
-        if let d = try? JSONEncoder().encode(list) { UserDefaults.standard.set(d, forKey: key) }
+        if let d = try? JSONEncoder().encode(list) { Ledger.put(key, d) }
     }
     static func exists(_ mixID: String) -> Bool { all().contains { $0.mixID == mixID } }
     static func add(mixID: String, title: String, base: String) {

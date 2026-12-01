@@ -293,7 +293,7 @@ struct BoxBookmark: Identifiable, Codable, Hashable {
 enum BoxBookmarkStore {
     static let key = "boxBookmarksV1"
     static func all() -> [BoxBookmark] {
-        if let d = UserDefaults.standard.data(forKey: key),
+        if let d = Ledger.get(key),
            let l = try? JSONDecoder().decode([BoxBookmark].self, from: d) { return l }
         // 出厂三发（都是实测活着的规则站）
         return [BoxBookmark(name: "WildSkirts", url: "https://www.wildskirts.com/"),
@@ -301,7 +301,7 @@ enum BoxBookmarkStore {
                 BoxBookmark(name: "Kemono", url: "https://kemono.cr/")]
     }
     static func save(_ l: [BoxBookmark]) {
-        if let d = try? JSONEncoder().encode(l) { UserDefaults.standard.set(d, forKey: key) }
+        if let d = try? JSONEncoder().encode(l) { Ledger.put(key, d) }
     }
     static func addCurrent(name: String, url: String) {
         var l = all()

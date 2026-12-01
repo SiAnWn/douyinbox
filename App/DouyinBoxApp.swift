@@ -156,8 +156,8 @@ final class AppState: ObservableObject {
         subs = list
     }
 
-    func loadFav() { favorites = Set(UserDefaults.standard.stringArray(forKey: favKey) ?? []) }
-    private func saveFav() { UserDefaults.standard.set(Array(favorites), forKey: favKey) }
+    func loadFav() { favorites = Set(Ledger.decoded("favorites", [String].self) ?? []) }   // v184 收藏入文件账
+    private func saveFav() { Ledger.putMap("favorites", Array(favorites)) }
 
     func toggleFav(_ id: String) {
         if favorites.contains(id) { favorites.remove(id) } else { favorites.insert(id) }
@@ -258,6 +258,11 @@ struct DouyinBoxApp: App {
                 .environmentObject(app)
                 .onAppear {
                     HGCrash.install()
+                    // v1.10.184 退后台/锁屏前把盒账本落盘(2s 防抖班车之外再加一道保险)
+                    NotificationCenter.default.addObserver(
+                        forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
+                        Ledger.flushNow()
+                    }
                     app.loadFav()
                     app.refreshSoon(); app.refreshSeriesSoon()
                     app.loadSubs()

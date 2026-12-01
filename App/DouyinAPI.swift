@@ -133,10 +133,10 @@ enum SavePaths {
 enum DownloadStore {
     private static let key = "downloadedMap"
     static func map() -> [String: String] {
-        (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]
+        Ledger.decoded("downloadedMap", [String: String].self) ?? [:]
     }
     static func set(_ k: String, _ rel: String) {
-        var m = map(); m[k] = rel; UserDefaults.standard.set(m, forKey: key)
+        var m = map(); m[k] = rel; Ledger.putMap("downloadedMap", m)
     }
 }
 

@@ -29,12 +29,12 @@ enum KeyStore {
     private static let dyjxKey = "ifphpApiKey"
     private static let svKey = "svApiKey"
     static func value(for e: Engine) -> String {
-        e == .svparse ? (UserDefaults.standard.string(forKey: svKey) ?? "")
-                      : (UserDefaults.standard.string(forKey: dyjxKey) ?? "")
+        e == .svparse ? (Ledger.keyValue(svKey) ?? "")
+                      : (Ledger.keyValue(dyjxKey) ?? "")
     }
     static func set(_ v: String, for e: Engine) {
         let k = e == .svparse ? svKey : dyjxKey
-        UserDefaults.standard.set(v.trimmingCharacters(in: .whitespacesAndNewlines), forKey: k)
+        Ledger.setKeyValue(k, v.trimmingCharacters(in: .whitespacesAndNewlines))
     }
     static var legacyMigrated: Bool {
         UserDefaults.standard.bool(forKey: "legacyKeyMigrated")

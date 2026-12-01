@@ -4,40 +4,45 @@ import UIKit
 import MediaPlayer   // v178 锁屏/控制中心媒体卡
 
 // 每个视频（按路径）记住播放进度，下次续播
+// v1.10.184 迁账大案: 进度/分率/最近观看全部住进 Ledger 文件账
+// (LCSign 重签覆盖安装蒸发 UserDefaults, 视频文件活着 —— 账本改跟视频同领地, 版本更新不再丢)
 enum ProgressStore {
-    static func get(_ id: String) -> Double { UserDefaults.standard.double(forKey: "prog_" + id) }
+    private static var prog: [String: Double] { Ledger.decoded("prog", [String: Double].self) ?? [:] }
+    private static var progF: [String: Double] { Ledger.decoded("progF", [String: Double].self) ?? [:] }
+    private static var watch: [String: Double] { Ledger.decoded("watch", [String: Double].self) ?? [:] }
+
+    static func get(_ id: String) -> Double { prog[id] ?? 0 }
     static func set(_ id: String, _ t: Double) {
-        UserDefaults.standard.set(t, forKey: "prog_" + id)
+        var m = prog; m[id] = t
+        Ledger.putMap("prog", m)
         markWatch(id)   // v1.10.170 每次存进度顺手记一笔"最后看过"时刻(拾页接着看排序用)
     }
     static func clear(_ id: String) {
-        UserDefaults.standard.removeObject(forKey: "prog_" + id)
-        UserDefaults.standard.removeObject(forKey: "progF_" + id)   // v178 分率同穴同清
+        var m = prog; m.removeValue(forKey: id)
+        Ledger.putMap("prog", m)
+        var f = progF; f.removeValue(forKey: id)
+        Ledger.putMap("progF", f)   // v178 分率同穴同清
     }
 
     // v1.10.178 看一半分率: 单独存百分比(封顶1, 播完记1), 影卡封面进度线用
     static func setFrac(_ id: String, _ f: Double) {
-        UserDefaults.standard.set(min(max(f, 0.01), 1), forKey: "progF_" + id)
+        var m = progF; m[id] = min(max(f, 0.01), 1)
+        Ledger.putMap("progF", m)
     }
-    static func frac(_ id: String) -> Double? {
-        (UserDefaults.standard.object(forKey: "progF_" + id) as? NSNumber)?.doubleValue
-    }
+    static func frac(_ id: String) -> Double? { progF[id] }
     // v1.10.83 分得清"没播过"与"播完清零"(get 两头都是 0)
-    static func has(_ id: String) -> Bool { UserDefaults.standard.object(forKey: "prog_" + id) != nil }
+    static func has(_ id: String) -> Bool { prog[id] != nil }
 
     // v1.10.170 最近观看账本: [视频id: epoch秒], 滚动封顶 400 条
-    private static let wKey = "lastWatchMap"
     private static func markWatch(_ id: String) {
-        var m = (UserDefaults.standard.dictionary(forKey: wKey) as? [String: Double]) ?? [:]
+        var m = watch
         m[id] = Date().timeIntervalSince1970
         if m.count > 400 {
             m = Dictionary(uniqueKeysWithValues: Array(m.sorted { $0.value > $1.value }.prefix(400)))
         }
-        UserDefaults.standard.set(m, forKey: wKey)
+        Ledger.putMap("watch", m)
     }
-    static func watchDates() -> [String: Double] {
-        (UserDefaults.standard.dictionary(forKey: wKey) as? [String: Double]) ?? [:]
-    }
+    static func watchDates() -> [String: Double] { watch }
 }
 
 @MainActor
