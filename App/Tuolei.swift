@@ -381,7 +381,10 @@ struct GalleryHomeView: View {
                                                      GridItem(.flexible(), spacing: 10)],
                                           alignment: .leading, spacing: 12) {
                                     ForEach(app.albums) { a in
-                                        Button { app.openAlbum = a } label: {
+                                        // v1.10.191 旧档看图改与图叻同款: 网格 → 点单图大图翻页
+                                        NavigationLink {
+                                            GalleryAlbumView(name: a.title, files: Library.imageFiles(in: a.url))
+                                        } label: {
                                             VStack(alignment: .leading, spacing: 5) {
                                                 Color.clear
                                                     .frame(maxWidth: .infinity)
