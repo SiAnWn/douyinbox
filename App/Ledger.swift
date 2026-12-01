@@ -198,7 +198,7 @@ enum Ledger {
         // 标签并表
         let tagsRaw = decoded("videoTags", [String: [String]].self) ?? [:]
         if !tagsRaw.isEmpty {
-            var m = [String: Set<String]](); var dirty = false
+            var m: [String: Set<String>] = [:]; var dirty = false
             for (k, v) in tagsRaw {
                 let nk = normID(k)
                 if nk != k { dirty = true }

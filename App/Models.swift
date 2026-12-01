@@ -267,7 +267,7 @@ enum TagStore {
     // v1.10.186 钥匙去门牌: 读到含旧 UUID 全路径就归一并表(并集去重), 顺手自愈回写
     private static func dict() -> [String: [String]] {
         let raw = Ledger.decoded("videoTags", [String: [String]].self) ?? [:]
-        var m = [String: Set<String]>(); var dirty = false
+        var m: [String: Set<String>] = [:]; var dirty = false
         for (k, v) in raw {
             let nk = Ledger.normID(k)
             if nk != k { dirty = true }
