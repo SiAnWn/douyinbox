@@ -14,6 +14,8 @@ enum Ledger {
     private static var flushGen = 0
     private static var scheduled = false
     static var diag = "未扫描"
+    // v186c 诊断留痕解耦: 主 App 开机挂 HGTrail.note(扩展编译单元没有 HongguoLift, 直连编不过)
+    static var trailLog: ((String) -> Void)?
 
     static var fileURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -127,8 +129,8 @@ enum Ledger {
         }
         // 体检留痕(成/败都记, HGTrail 里可查)
         let sz = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int ?? -1
-        HGTrail.note(sz >= 0 ? "ledger flush ok \(sz)B slots=\(snap.count)"
-                             : "ledger flush FAIL size=\(sz) out=\(out.count)")
+        Ledger.trailLog?(sz >= 0 ? "ledger flush ok \(sz)B slots=\(snap.count)"
+                                 : "ledger flush FAIL size=\(sz) out=\(out.count)")
     }
 
     static func flushNow() {
@@ -235,7 +237,7 @@ enum Ledger {
             let stamp = mod.map { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f.string(from: $0) } ?? "?"
             let line = "文件 \(max(sz, 0) / 1024)KB · \(slots) 类账 · 上次落盘 \(stamp)"
             diag = line
-            HGTrail.note("ledger boot " + line)
+            Ledger.trailLog?("ledger boot " + line)
         }
     }
 }
