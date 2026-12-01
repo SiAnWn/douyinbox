@@ -6,7 +6,8 @@ struct ParseView: View {
     @EnvironmentObject var app: AppState
     @Environment(\.scenePhase) private var scenePhase
     @State private var input = ""
-    @State private var lastAutoClip = ""   // 最近一次已自动解析的剪贴板链接
+    // v1.10.192 防重记忆跨冷启动: 上次自动处理过的链接存进偏好, 重启app也不装失忆
+    @State private var lastAutoClip = UserDefaults.standard.string(forKey: "lastAutoClipV1") ?? ""
     @State private var autoPickAfterParse = false   // 灵动岛“开始下载”：解析完直接下最优档
     @State private var islandFrac = 0.0             // 岛下载进度节流（历史遗留）
     @State private var islandDownAnnounced = false  // 岛极简：本轮是否已报过"下载中"
@@ -428,6 +429,7 @@ struct ParseView: View {
         guard let url = clipURL() else { return }
         if url == lastAutoClip { return }   // 这条已经自动解析过，不再浪费配额
         lastAutoClip = url
+        UserDefaults.standard.set(url, forKey: "lastAutoClipV1")   // v189治: 冷启动失忆致同一视频隔一分钟下两遍
         if app.selection != .pick { app.selection = .pick }   // 在别的页切回也直接跳到解析开干
         autoPickAfterParse = true           // 一键流：解析完自动下最高画质，随后自动回抖音
         input = url
@@ -606,6 +608,14 @@ struct ParseView: View {
                 : try await ParseRouter.parse(link: link)
             if autoPickAfterParse, let r = result, let o = r.options.first,
                !r.videoID.hasPrefix("hg_") {
+                // v1.10.192 账本闸门: 这视频已下过且文件还在原位 → 不再自动重下(剪贴板还是老链接)
+                if isDownloaded(r, o) {
+                    autoPickAfterParse = false
+                    let rel = DownloadStore.map()["\(r.videoID)|\(o.label)"] ?? "原位"
+                    status = "已经下载过：\(rel)（想重下请手动点解析）"
+                    BoxIsland.finish(ok: true, note: "已下过，未重复下载")
+                    return
+                }
                 status = "一键下载：\(o.label)"
                 islandFrac = 0
                 if !earlyReturn {
