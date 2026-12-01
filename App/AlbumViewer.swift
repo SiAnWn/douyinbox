@@ -56,25 +56,11 @@ struct AlbumViewer: View {
 private struct PageImage: View {
     let url: URL
     @State private var img: UIImage?
-    @State private var scale: CGFloat = 1
-    @State private var offset: CGSize = .zero
 
     var body: some View {
         Group {
             if let i = img {
-                Image(uiImage: i)
-                    .resizable()
-                    .interpolation(.medium)
-                    .aspectRatio(i.size, contentMode: .fit)
-                    .scaleEffect(scale)
-                    .offset(offset)
-                    .gesture(
-                        MagnificationGesture()
-                            .onChanged { v in scale = min(max(v, 1), 4) }
-                            .onEnded { _ in
-                                if scale <= 1.05 { scale = 1; offset = .zero }
-                            }
-                    )
+                ZoomableImage(image: i)   // v1.10.188 双击放大2.5x/捏合4x/放大后平移
             } else {
                 ProgressView().tint(.white)
             }

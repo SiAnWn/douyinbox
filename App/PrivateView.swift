@@ -3,6 +3,7 @@ import LocalAuthentication
 
 struct PrivateView: View {
     @EnvironmentObject var app: AppState
+    @Environment(\.scenePhase) private var scenePhase   // v188 回前台补验
     @State private var search = ""
     @State private var sort = 0   // 0 名称 1 数量
 
@@ -43,6 +44,10 @@ struct PrivateView: View {
             .refreshable { await app.refreshSeriesAsync() }
         }
         .onAppear { if !app.privateUnlocked { authenticate() } }
+        // v1.10.188 离开即锁 + 回本页前台自动再验(不用等重启)
+        .onChange(of: scenePhase) { p in
+            if p == .active && !app.privateUnlocked && !FaceAuth.authing { authenticate() }
+        }
     }
 
     private var lockView: some View {
@@ -59,20 +64,8 @@ struct PrivateView: View {
     }
 
     private func authenticate() {
-        let ctx = LAContext()
-        var err: NSError?
-        let policy: LAPolicy
-        if ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err) {
-            policy = .deviceOwnerAuthenticationWithBiometrics
-        } else if ctx.canEvaluatePolicy(.deviceOwnerAuthentication, error: &err) {
-            policy = .deviceOwnerAuthentication
-        } else {
-            app.privateUnlocked = false
-            return
-        }
-        ctx.evaluatePolicy(policy, localizedReason: "查看私密视频") { ok, _ in
-            DispatchQueue.main.async { app.privateUnlocked = ok }
-        }
+        // v1.10.188 共用面容闸(FaceGate): 生物特征优先, 无面容退系统密码
+        FaceAuth.verify("查看私密视频") { app.privateUnlocked = $0 }
     }
 }
 

@@ -36,6 +36,7 @@ final class AppState: ObservableObject {
     @Published var dramaSeries: [Series] = []
     @Published var privateSeries: [Series] = []
     @Published var privateUnlocked = false
+    @Published var galleryUnlocked = false   // v1.10.188 画廊面容锁(与私密同闸, 离开即锁)
     @Published var favorites: Set<String> = []
     @Published var current: VideoItem?
     // v1.10.104 全播放器默认"适配"(不裁切不拉伸 留边), 用户手动切拉伸后记住选择
@@ -335,7 +336,11 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { p in
             if p == .active { BoxIsland.checkStale() }        // 前台补刀：卡"下载中"立刷终态
-            else { BoxIsland.ensureStandby() }
+            else {
+                BoxIsland.ensureStandby()
+                // v1.10.188 离开即锁: 退后台私密与画廊双双落锁(面容面板自身挤后台时不误伤)
+                if !FaceAuth.authing { app.privateUnlocked = false; app.galleryUnlocked = false }
+            }
         }
         .alert("重命名",
                isPresented: Binding(get: { app.renameTarget != nil },

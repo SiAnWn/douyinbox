@@ -358,10 +358,13 @@ struct GalleryHomeView: View {
     }
     @State private var albums: [GAlbum] = []
     @EnvironmentObject private var app: AppState
+    @Environment(\.scenePhase) private var scenePhase   // v188 回前台补验
 
     var body: some View {
         Group {
-            if albums.isEmpty && app.albums.isEmpty {
+            if !app.galleryUnlocked {
+                galleryLock
+            } else if albums.isEmpty && app.albums.isEmpty {
                 EmptyArt("photo.stack", "画廊还空着",
                            "去 拾 › 齿轮 › 工具 › 内置浏览器，看到好图集\n点工具条上的 ✨ 一键聚图入库") {
                     NavigationLink("了解图叻计划") { GalleryAboutView() }
@@ -452,9 +455,33 @@ struct GalleryHomeView: View {
                 }
             }
         }
-        .navigationTitle("画廊 · \(albums.count + app.albums.count)")
-        .onAppear { load() }
+        .navigationTitle(app.galleryUnlocked ? "画廊 · \(albums.count + app.albums.count)" : "画廊")
+        .onAppear {
+            load()
+            if !app.galleryUnlocked && !FaceAuth.authing { faceOn() }   // v188 进段即验
+        }
+        .onChange(of: scenePhase) { p in
+            // v1.10.188 离开即锁后, 回本页前台自动再验
+            if p == .active && !app.galleryUnlocked && !FaceAuth.authing { faceOn() }
+        }
         .refreshable { load(); app.refresh() }
+    }
+
+    // v1.10.188 画廊面容闸(与私密同款锁面)
+    private var galleryLock: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "lock.shield").font(.system(size: 54)).foregroundStyle(.secondary)
+            Text("画廊内容需要面容验证").font(.headline)
+            Button { faceOn() } label: {
+                Text("验证面容").padding(.horizontal, 22).padding(.vertical, 11)
+                    .background(Capsule().fill(Color.accentColor)).foregroundStyle(.white)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private func faceOn() {
+        FaceAuth.verify("查看画廊") { app.galleryUnlocked = $0 }
     }
 
     private func load() {
@@ -551,7 +578,7 @@ struct GalleryPagerView: View {
                 ForEach(0..<files.count, id: \.self) { i in
                     AsyncImage(url: files[i]) { ph in
                         switch ph {
-                        case .success(let img): img.resizable().scaledToFit()
+                        case .success(let img): ZoomableImage(image: img)   // v188 双击/捏合/平移
                         case .failure: Image(systemName: "photo").foregroundStyle(.secondary)
                         default: ProgressView().tint(.white)
                         }
