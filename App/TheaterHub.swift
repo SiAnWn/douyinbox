@@ -923,7 +923,7 @@ struct TheaterHomeView: View {
                 // v1.10.63 首页=榜单页(用户钦点照 iDuanJu 榜单屏): 分类胶囊(演员榜+服务端
                 // 自述五类) + 榜切片 + 列表; 演员榜并入第一类(总/男/女). 旧首页 DiscoverTab
                 // (轮播+推荐)与原演员 tab 退役, struct 留档随时复活
-                RankTab(vm: rank, cast: cast, cat: cat)
+                RankTab(vm: rank, cast: cast, cat: cat, news: news)
             }
             .navigationTitle("剧场")
             .toolbar {
@@ -1667,19 +1667,21 @@ private struct RankTab: View {
     @ObservedObject var vm: RankVM
     @ObservedObject var cast: CastVM
     @ObservedObject var cat: CatVM
-    @State private var topSeg = 2                      // v1.10.68 七胶囊挤成三档: 0=筛选找片 1=演员榜 2=榜单(默认)
+    @ObservedObject var news: NewVM
+    @State private var topSeg = 2                      // v1.10.68 三档 + v185 第四档: 0=筛选找片 1=演员榜 2=榜单(默认) 3=新剧日历
     var body: some View {
         VStack(spacing: 8) {
             // 一级三大档(左对齐胶囊组, 选中橙): 服务端的五个内容类收进"榜单"当二级
             HStack(spacing: 10) {
-                ForEach(0..<3, id: \.self) { i in
+                ForEach(0..<4, id: \.self) { i in
                     let on = topSeg == i
                     Button {
                         topSeg = i
                         if i == 0 { cat.loadPanel() }
                         if i == 1, cast.items.isEmpty { cast.load() }
+                        if i == 3, news.items.isEmpty { news.load() }   // v185 新剧日历进档即拉
                     } label: {
-                        Text(["筛选找片", "演员榜", "榜单"][i])
+                        Text(["筛选找片", "演员榜", "榜单", "新剧日历"][i])
                             .font(.system(size: 15, weight: on ? .bold : .regular))
                             .padding(.horizontal, 16).padding(.vertical, 8)
                             .background(Capsule().fill(on ? Color.orange.opacity(0.16)
@@ -1734,6 +1736,8 @@ private struct RankTab: View {
                 FilterPage(vm: cat)
             } else if topSeg == 1 {
                 ActorBoard(vm: cast)
+            } else if topSeg == 3 {
+                NewTab(vm: news)   // v1.10.185 新剧日历
             } else {
             List {
                 if !vm.note.isEmpty { Section { Text(vm.note).font(.caption).foregroundStyle(.secondary) } }
@@ -2119,6 +2123,67 @@ private struct SelectedBar: View {
 
 // MARK: - 上新段
 
+// v1.10.185 新剧日历段复活(用户点单试水): 数据泵 NewVM 当年留档一直没删,
+// UI 按现设计语言重做: 日期胶囊(今天/明天人话) + 已上线三列海报墙(点击=详情一键下载)
+// + 待上线预告横滑栏; 翻页守 v33 铁律(近尾续页+加载更多兜底)
+private struct NewTab: View {
+    @ObservedObject var vm: NewVM
+    var body: some View {
+        let done = vm.items.filter { $0.online }
+        let soon = vm.items.filter { !$0.online }
+        let today = vm.dates.first ?? vm.date
+        return List {
+            if !vm.dates.isEmpty {
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(vm.dates, id: \.self) { d in
+                                Button { vm.load(date: d) } label: {
+                                    Text(hgDay(d, today: today))
+                                        .font(.footnote.weight(.medium))
+                                        .padding(.horizontal, 12).padding(.vertical, 7)
+                                        .background(Capsule().fill(d == vm.date ? Color.orange.opacity(0.16)
+                                                                       : Color.gray.opacity(0.12)))
+                                        .foregroundStyle(d == vm.date ? Color.orange : .primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+            if !vm.note.isEmpty { Section { Text(vm.note).font(.caption).foregroundStyle(.secondary) } }
+            Section {
+                if vm.busy && vm.items.isEmpty {
+                    GridSkeleton()
+                } else {
+                    Grid2Lite(items: done.map {
+                        HRail.CardLike(sid: $0.seriesId, title: $0.title,
+                                       sub: ($0.categories.first ?? "短剧") + " · 全\($0.episodeCount)集" +
+                                            ($0.heat.isEmpty ? "" : " · " + $0.heat),
+                                       cover: $0.coverUrl, rank: 0)
+                    }, nearEnd: { i in if i >= done.count - 9 { vm.more() } })
+                    MoreButton(busy: vm.busy, count: done.count, more: { vm.more() })
+                }
+            } header: {
+                Text("红果上新日历 · 已上线可直接囤")
+            }
+            if !soon.isEmpty {
+                Section {
+                    HRail(title: "🚧 待上线排期", sub: "点击先看人气",
+                          items: soon.map {
+                              HRail.CardLike(sid: $0.seriesId, title: $0.title,
+                                             sub: ($0.note.isEmpty ? $0.publishAt : $0.note),
+                                             cover: $0.coverUrl, rank: 0)
+                          })
+                }
+            }
+        }
+        .refreshable { vm.load() }
+        .overlay { if vm.busy && vm.items.isEmpty && vm.dates.isEmpty { ProgressView().controlSize(.large) } }
+        .contentMargins(.bottom, 90, for: .scrollContent)
+    }
+}
 
 // MARK: - 分类段
 
