@@ -267,6 +267,7 @@ struct DouyinBoxApp: App {
                 .environmentObject(app)
                 .onAppear {
                     HGCrash.install()
+                    Ledger.trailLog = { HGTrail.note($0) }   // v186c 诊断挂线(账本异动进红果遗嘱)
                     Ledger.reviveAll()   // v1.10.186 开机复活旧账(UUID钥匙归一)+体检上报
                     // v1.10.184 退后台/锁屏前把盒账本落盘(2s 防抖班车之外再加一道保险)
                     NotificationCenter.default.addObserver(
