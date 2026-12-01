@@ -329,7 +329,7 @@ struct SniffView: View {
         let title = Naming.sanitize(String(rawTitle.prefix(48)))
         let stamp = Int(Date().timeIntervalSince1970)
         let ext = s.kind == "m3u8" ? "ts" : "mp4"
-        let destRel = "\(title)_\(stamp).\(ext)"
+        let destRel = "抖音视频/\(title)_\(stamp).\(ext)"   // v189 嗅探补漏归单集架
         vm.update(s.id) { $0.frac = 0; $0.note = "开始…" }
         vm.log("下载启动 [\(s.kind)]\(s.tag.isEmpty ? "" : " \(s.tag)") …\(s.id.suffix(20))")
         Task { @MainActor in

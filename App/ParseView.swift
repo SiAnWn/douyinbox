@@ -484,7 +484,7 @@ struct ParseView: View {
         busy = true
         defer { busy = false }
         let title = Naming.sanitize(res.title.isEmpty ? "图集" : String(res.title.prefix(60)))
-        let folder = "图集_" + title
+        let folder = "图集/图集_" + title   // v189 抖音图集并入图集柜
         let total = res.images.count
         var ok = 0, fails = 0
         for (i, s) in res.images.enumerated() {
@@ -724,7 +724,7 @@ struct ParseView: View {
                 DownloadStore.set(dkey, rel)
                 app.refresh()
                 if baseDir == "私密" { app.refreshPrivateSeries() }
-                if baseDir == "短剧" { app.refreshDramaSeries() }
+                if baseDir == "红果短剧" { app.refreshDramaSeries() }
                 status = "已保存：\(rel)"
             } catch {
                 showProgress = false
@@ -750,7 +750,7 @@ struct ParseView: View {
                 DownloadStore.set(dkey, rel)
                 app.refresh()
                 if base == "私密" { app.refreshPrivateSeries() }
-                if base == "短剧" { app.refreshDramaSeries() }
+                if base == "红果短剧" { app.refreshDramaSeries() }
                 status = "已保存：\(rel)"
                 // v1.10.135 完工跳回全路径: 用户连下多条要挨个查验, 存好即弹回抖音继续抄下一条
                 // (仅抖音系链接跳, 红果/小站链接不瞎弹; 开关 autoReturnV1 统管)
@@ -868,7 +868,7 @@ struct ParseView: View {
             for (i, ep) in list.enumerated() {
                 if Task.isCancelled { break }
                 let num = ep.number > 0 ? ep.number : i + 1
-                let rel = "短剧/\(seriesName)/" + String(format: "第%02d集.mp4", num)
+                let rel = "红果短剧/\(seriesName)/" + String(format: "第%02d集.mp4", num)   // v189 红果直下归红果短剧柜
                 if SavePaths.exists(rel: rel) {
                     okN += 1
                     progress = Double(i + 1) / Double(n)
@@ -1054,8 +1054,8 @@ struct ParseView: View {
         let sub = Naming.sanitize(author.isEmpty ? "未命名" : author)
         switch saveTarget {
         case 1: return ("私密", sub)
-        case 2: return ("短剧", sub)
-        default: return ("", "")
+        case 2: return ("红果短剧", sub)
+        default: return ("抖音视频", "")   // v1.10.189 单集归架, 库根不再散件
         }
     }
 
@@ -1160,7 +1160,7 @@ struct QualitySheet: View {
                 if !result.options.isEmpty {
                     Section("存入位置") {
                         Picker("存入位置", selection: $target) {
-                            Text("视频库").tag(0)
+                            Text("抖音视频").tag(0)   // v189 单集架
                             Text("私密/\(author)").tag(1)
                             Text("短剧/\(author)").tag(2)
                         }

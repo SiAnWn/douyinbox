@@ -5,7 +5,7 @@ import Foundation
 struct SubData: Codable, Identifiable, Hashable {
     let mixID: String
     let title: String
-    var base: String = "短剧"      // 存放根：短剧 / 私密
+    var base: String = "红果短剧"   // v1.10.189 存放根：红果短剧 / 私密(旧"短剧"值载入即改写)
     var lastTotal = 0              // 上次检测总集数
     var newCount = 0               // 待补的新集数
     var lastCheck = 0.0
@@ -17,6 +17,13 @@ enum SubscriptionStore {
     static func all() -> [SubData] {
         guard let d = Ledger.get(key),
               let list = try? JSONDecoder().decode([SubData].self, from: d) else { return [] }
+        // v1.10.189 存量订阅 base 旧值一次性迁 new 柜名并回写
+        if list.contains(where: { $0.base == "短剧" }) {
+            var fixed = list
+            for i in fixed.indices where fixed[i].base == "短剧" { fixed[i].base = "红果短剧" }
+            save(fixed)
+            return fixed
+        }
         return list
     }
     static func save(_ list: [SubData]) {

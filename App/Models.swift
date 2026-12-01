@@ -81,8 +81,11 @@ enum Library {
         return items
     }
 
+    // v1.10.189 大扫除后单集住"抖音视频"架: 根散件(旧) + 新架 合并扫, 老新家一个不落
     static func scanRootByDate() -> [VideoItem] {
-        scan(in: root()).sorted { $0.modDate > $1.modDate }
+        var v = scan(in: root())
+        v += scan(in: root().appendingPathComponent("抖音视频", isDirectory: true))
+        return v.sorted { $0.modDate > $1.modDate }
     }
 
     // 图集：库根下 "图集_xxx" 文件夹，每夹一本
@@ -99,14 +102,18 @@ enum Library {
     }
 
     static func scanAlbums() -> [AlbumItem] {
-        let subs = (try? FileManager.default.contentsOfDirectory(
-            at: root(), includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsHiddenFiles])) ?? []
+        // v1.10.189 双根扫: 图集柜内"图集_*"(新家)优先, 根散同名(迁移半路)兼容补位
+        let roots = [root().appendingPathComponent("图集", isDirectory: true), root()]
+        var seenNames = Set<String>()
         var out: [AlbumItem] = []
+        let subs = roots.flatMap { (try? FileManager.default.contentsOfDirectory(
+            at: $0, includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles])) ?? [] }
         for d in subs {
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: d.path, isDirectory: &isDir), isDir.boolValue,
-                  d.lastPathComponent.hasPrefix("图集_") else { continue }
+                  d.lastPathComponent.hasPrefix("图集_"),
+                  seenNames.insert(d.lastPathComponent).inserted else { continue }
             let files = imageFiles(in: d)
             guard !files.isEmpty else { continue }
             let mod = (try? d.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast

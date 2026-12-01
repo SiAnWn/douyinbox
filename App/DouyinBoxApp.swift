@@ -93,7 +93,7 @@ final class AppState: ObservableObject {
     private let favKey = "favorites"
 
     func refresh() { videos = Library.scanRootByDate(); albums = Library.scanAlbums() }
-    func refreshDramaSeries() { dramaSeries = Library.series(in: Library.sub("短剧")) }
+    func refreshDramaSeries() { dramaSeries = Library.series(in: Library.sub("红果短剧")) }
     func refreshPrivateSeries() { privateSeries = Library.series(in: Library.sub("私密")) }
 
     // 大库性能：扫描全部挪后台线程，扫完再一次性上屏（打开界面不再卡）
@@ -107,7 +107,7 @@ final class AppState: ObservableObject {
     }
     func refreshSeriesSoon() {
         Task { @MainActor in
-            let d = await Task.detached(priority: .userInitiated) { Library.series(in: Library.sub("短剧")) }.value
+            let d = await Task.detached(priority: .userInitiated) { Library.series(in: Library.sub("红果短剧")) }.value
             let p = await Task.detached(priority: .userInitiated) { Library.series(in: Library.sub("私密")) }.value
             dramaSeries = d
             privateSeries = p
@@ -120,7 +120,7 @@ final class AppState: ObservableObject {
         albums = a
     }
     func refreshSeriesAsync() async {
-        let d = await Task.detached(priority: .userInitiated) { Library.series(in: Library.sub("短剧")) }.value
+        let d = await Task.detached(priority: .userInitiated) { Library.series(in: Library.sub("红果短剧")) }.value
         let p = await Task.detached(priority: .userInitiated) { Library.series(in: Library.sub("私密")) }.value
         dramaSeries = d
         privateSeries = p
@@ -218,8 +218,7 @@ final class AppState: ObservableObject {
             defer { exportingID = nil; refresh(); refreshDramaSeries(); refreshPrivateSeries() }
             let safe = Naming.sanitize(v.title)
             guard !safe.isEmpty else { return }
-            let dest = v.url.deletingLastPathComponent()
-                .appendingPathComponent(safe + " 音频.m4a")
+            let dest = Library.sub("抖音音频").appendingPathComponent(safe + " 音频.m4a")   // v189 提取音频归堆
             try? FileManager.default.removeItem(at: dest)
             let asset = AVURLAsset(url: v.url)
             guard !asset.tracks(withMediaType: .audio).isEmpty else {
@@ -269,7 +268,14 @@ struct DouyinBoxApp: App {
                 .onAppear {
                     HGCrash.install()
                     Ledger.trailLog = { HGTrail.note($0) }   // v186c 诊断挂线(账本异动进红果遗嘱)
-                    Ledger.reviveAll()   // v1.10.186 开机复活旧账(UUID钥匙归一)+体检上报
+                    // v1.10.189 开机大扫除(后台扫, 完事回主线程复活归一+补刷新)
+                    Task.detached(priority: .userInitiated) {
+                        Ledger.migrateLayout()
+                        DispatchQueue.main.async {
+                            Ledger.reviveAll()   // v1.10.186 开机复活旧账(UUID钥匙归一)+体检上报
+                            app.refreshSoon(); app.refreshSeriesSoon()
+                        }
+                    }
                     // v1.10.184 退后台/锁屏前把盒账本落盘(2s 防抖班车之外再加一道保险)
                     NotificationCenter.default.addObserver(
                         forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in

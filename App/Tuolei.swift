@@ -333,7 +333,7 @@ struct TuoleiSheet: View {
                     }
                 }
             } else {
-                let dir = SavePaths.seriesDir(base: "画廊", name: name)
+                let dir = SavePaths.seriesDir(base: "图集", name: name)   // v189 画廊并入图集柜
                 for (d, fn) in savedFiles {
                     try? d.write(to: dir.appendingPathComponent(fn))
                 }
@@ -486,12 +486,13 @@ struct GalleryHomeView: View {
 
     private func load() {
         let fm = FileManager.default
-        let root = SavePaths.root("画廊")
+        let root = SavePaths.root("图集")   // v189 图集柜(内含抖音图集老档, 下面分区跳开)
         let dirs = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         var out: [GAlbum] = []
         for d in dirs.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: d.path, isDirectory: &isDir), isDir.boolValue else { continue }
+            if d.lastPathComponent.hasPrefix("图集_") { continue }   // v189 图集_老档归"抖音图集·旧档"分区, 此列表跳开
             let files = ((try? fm.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [])
                 .filter { ["jpg", "jpeg", "png", "webp", "gif"].contains($0.pathExtension.lowercased()) }
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }

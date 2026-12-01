@@ -61,6 +61,11 @@ struct StashHubView: View {
                 }
             }
         }
+        // v1.10.189 段切走即落锁: 画廊/私密切走再回来必须重新面容(与"离开即锁"同纪律)
+        .onChange(of: seg) { s in
+            if s != 2 { app.galleryUnlocked = false }
+            if s != 4 { app.privateUnlocked = false }
+        }
         .navigationTitle("藏")
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -5,7 +5,8 @@ struct BatchSheet: View {
     @EnvironmentObject var app: AppState
     @Environment(\.dismiss) private var dismiss
     @StateObject private var runner = BatchRunner()
-    @State private var base = UserDefaults.standard.string(forKey: "batchBase") ?? "短剧"
+    // v1.10.189: 老记忆值"短剧"自动映射新柜名"红果短剧"
+    @State private var base = { let b = UserDefaults.standard.string(forKey: "batchBase") ?? "短剧"; return b == "短剧" ? "红果短剧" : b }()
     @State private var patchEp: MixEpisode?
     @State private var mode = -1   // 0 内嵌免费 1 多平台API(不限量) 2 抖音原画(配额)
     @State private var existing = 0
@@ -41,7 +42,7 @@ struct BatchSheet: View {
                 }
                 Section("存放位置") {
                     Picker("位置", selection: $base) {
-                        Text("短剧/\(mix.name)").tag("短剧")
+                        Text("红果短剧/\(mix.name)").tag("红果短剧")
                         Text("私密/\(mix.name)").tag("私密")
                     }
                     .pickerStyle(.inline)

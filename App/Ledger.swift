@@ -17,9 +17,19 @@ enum Ledger {
     // v186c 诊断留痕解耦: 主 App 开机挂 HGTrail.note(扩展编译单元没有 HongguoLift, 直连编不过)
     static var trailLog: ((String) -> Void)?
 
+    // v1.10.189 账本住 App Support(系统隐藏区): 文件App 里只见四大内容夹
     static var fileURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("DouyinBox", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d.appendingPathComponent("box_ledger.json")
+    }
+    // Documents 根的老账本文件一见即搬(幂等: 搬过就没得搬)
+    private static func carryOldFile() {
+        let old = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("box_ledger.json")
+        guard FileManager.default.fileExists(atPath: old.path), !FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        try? FileManager.default.moveItem(at: old, to: fileURL)
     }
 
     // 去门牌钥匙: /private/var/.../Application/<UUID>/Documents/xxx -> xxx
@@ -76,6 +86,7 @@ enum Ledger {
 
     private static func ensureLoaded() {
         if mem != nil { return }
+        carryOldFile()
         var m = [String: Data]()
         if let d = try? Data(contentsOf: fileURL) {
             m = (try? JSONDecoder().decode([String: Data].self, from: d)) ?? [:]
@@ -225,6 +236,131 @@ enum Ledger {
     }
 
     // 体检: 账本大小/槽数/最后落盘时间 -> 设置页 + HGTrail
+    // MARK: v1.10.189 大扫除: 文件柜归四夹(抖音视频/红果短剧/图集/抖音音频; 私密不动)
+    // 幂等逐件判迁; 账本钥匙与已下账 rel 同步改写 —— 物理书和账本书签一起搬, 永不断号
+    static func migrateLayout() {
+        let fm = FileManager.default
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let vidExt: Set<String> = ["mp4", "mov", "m4v", "ts", "tsv", "video"]
+        let audExt: Set<String> = ["m4a", "mp3", "aac", "wav", "m4b", "flac"]
+        func dir(_ n: String) -> URL { docs.appendingPathComponent(n, isDirectory: true) }
+        func ensure(_ n: String) -> URL { let d = dir(n); try? fm.createDirectory(at: d, withIntermediateDirectories: true); return d }
+        func mergeMoveDir(_ src: URL, _ dest: URL) {
+            let subs = (try? fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+            for s2 in subs {
+                let d2 = dest.appendingPathComponent(s2.lastPathComponent)
+                if fm.fileExists(atPath: d2.path) { continue }
+                try? fm.moveItem(at: s2, to: d2)
+            }
+            try? fm.removeItem(at: src)
+        }
+        func moveDir(_ src: URL, _ dest: URL) {
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: src.path, isDirectory: &isDir), isDir.boolValue else { return }
+            if !fm.fileExists(atPath: dest.path) {
+                do { try fm.moveItem(at: src, to: dest) } catch { mergeMoveDir(src, dest) }
+            } else { mergeMoveDir(src, dest) }
+        }
+        let imgRoot = ensure("图集"); let vRoot = ensure("抖音视频"); let aRoot = ensure("抖音音频")
+        // 1) 大柜改名/并柜
+        moveDir(dir("短剧"), dir("红果短剧"))
+        moveDir(dir("画廊"), imgRoot)
+        // 2) 根散"图集_*"相册归柜
+        let rootSubs = (try? fm.contentsOfDirectory(at: docs, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        for s2 in rootSubs where s2.lastPathComponent.hasPrefix("图集_") {
+            let d2 = imgRoot.appendingPathComponent(s2.lastPathComponent)
+            if !fm.fileExists(atPath: d2.path) { try? fm.moveItem(at: s2, to: d2) }
+        }
+        // 3) 根散件上架
+        for f in rootSubs {
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: f.path, isDirectory: &isDir), !isDir.boolValue else { continue }
+            let ext = f.pathExtension.lowercased()
+            let dest: URL? = vidExt.contains(ext) ? vRoot.appendingPathComponent(f.lastPathComponent)
+                           : audExt.contains(ext) ? aRoot.appendingPathComponent(f.lastPathComponent) : nil
+            guard let dd = dest, !fm.fileExists(atPath: dd.path) else { continue }
+            try? fm.moveItem(at: f, to: dd)
+        }
+        // 4) 柜内散音频归堆(红果短剧/抖音视频 两层深; 私密语义自持不动)
+        for base in ["红果短剧", "抖音视频"] {
+            let subs = (try? fm.contentsOfDirectory(at: dir(base), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+            for s2 in subs {
+                var isDir: ObjCBool = false
+                guard fm.fileExists(atPath: s2.path, isDirectory: &isDir), isDir.boolValue else { continue }
+                let inner = (try? fm.contentsOfDirectory(at: s2, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+                for x in inner where audExt.contains(x.pathExtension.lowercased()) {
+                    let d2 = aRoot.appendingPathComponent(x.lastPathComponent)
+                    if !fm.fileExists(atPath: d2.path) { try? fm.moveItem(at: x, to: d2) }
+                }
+            }
+        }
+        // 5) 账本书签同步改写
+        rewriteLayoutKeys()
+        Ledger.trailLog?("layout swept")
+    }
+
+    // 相对路径钥匙映射(只认已定柜门; 未知多段路径原样过 = 物理也没动 = 书签不假搬)
+    static func relMap(_ rel: String) -> String {
+        for keep in ["红果短剧/", "抖音视频/", "图集/", "抖音音频/", "私密/"] where rel.hasPrefix(keep) { return rel }
+        let name = (rel as NSString).lastPathComponent
+        let audExt: Set<String> = ["m4a", "mp3", "aac", "wav", "m4b", "flac"]
+        if rel.hasPrefix("短剧/") {
+            if audExt.contains(name.lowercased()) { return "抖音音频/" + name }
+            return "红果短剧/" + String(rel.dropFirst("短剧/".count))
+        }
+        if rel.hasPrefix("画廊/") { return "图集/" + String(rel.dropFirst("画廊/".count)) }
+        if rel.hasPrefix("图集_") { return "图集/" + rel }
+        if !rel.contains("/") {
+            if audExt.contains(name.lowercased()) { return "抖音音频/" + name }
+            return "抖音视频/" + rel
+        }
+        return rel
+    }
+
+    private static func rewriteLayoutKeys() {
+        func fixNum(_ key: String) {
+            let raw = decoded(key, [String: Double].self) ?? [:]
+            var m = [String: Double](); var dirty = false
+            for (k, v) in raw {
+                let nk = relMap(k); if nk != k { dirty = true }
+                if let old = m[nk] { m[nk] = max(old, v) } else { m[nk] = v }
+            }
+            if dirty { putMap(key, m) }
+        }
+        fixNum("prog"); fixNum("progF"); fixNum("watch")
+        let tags = decoded("videoTags", [String: [String]].self) ?? [:]
+        if !tags.isEmpty {
+            var m: [String: Set<String>] = [:]; var dirty = false
+            for (k, v) in tags {
+                let nk = relMap(k); if nk != k { dirty = true }
+                m[nk, default: []].formUnion(v)
+            }
+            if dirty { putMap("videoTags", m.mapValues { Array($0).sorted() }) }
+        }
+        let fav = decoded("favorites", [String].self) ?? []
+        if !fav.isEmpty {
+            let n = Set(fav.map(relMap))
+            if n != Set(fav) { putMap("favorites", Array(n).sorted()) }
+        }
+        let dm = decoded("downloadedMap", [String: String].self) ?? [:]
+        if !dm.isEmpty {
+            var m = [String: String](); var dirty = false
+            for (k, v) in dm { let nv = relMap(v); m[k] = nv; if nv != v { dirty = true } }
+            if dirty { putMap("downloadedMap", m) }
+        }
+        let mx = decoded("mixdl", [String: [String: String]].self) ?? [:]
+        if !mx.isEmpty {
+            var m = [String: [String: String]](); var dirty = false
+            for (k, inner) in mx {
+                var mm = [String: String]()
+                for (ek, ev) in inner { let nv = relMap(ev); mm[ek] = nv; if nv != ev { dirty = true } }
+                m[k] = mm
+            }
+            if dirty { putMap("mixdl", m) }
+        }
+        invalidateCaches()
+    }
+
     static func bootReport() {
         Task.detached(priority: .utility) {
             let file = fileURL
