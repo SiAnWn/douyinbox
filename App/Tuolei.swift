@@ -576,14 +576,8 @@ struct GalleryPagerView: View {
             Color.black.ignoresSafeArea()
             TabView(selection: $idx) {
                 ForEach(0..<files.count, id: \.self) { i in
-                    AsyncImage(url: files[i]) { ph in
-                        switch ph {
-                        case .success(let img): ZoomableImage(image: img)   // v188 双击/捏合/平移
-                        case .failure: Image(systemName: "photo").foregroundStyle(.secondary)
-                        default: ProgressView().tint(.white)
-                        }
-                    }
-                    .tag(i)
+                    ZoomableFileImage(url: files[i])   // v188b 双击2.5x/捏合4x/放大平移(本地文件自解 UIImage)
+                        .tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))

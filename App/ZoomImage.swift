@@ -47,3 +47,27 @@ struct ZoomableImage: View {
             )
     }
 }
+
+// 本地文件版包装: 自己解 UIImage 进放大件(AsyncImage 的 success 载荷是 SwiftUI Image, 喂不进)
+struct ZoomableFileImage: View {
+    let url: URL
+    @State private var img: UIImage?
+
+    var body: some View {
+        Group {
+            if let i = img {
+                ZoomableImage(image: i)
+            } else {
+                ProgressView().tint(.white)
+            }
+        }
+        .task(id: url) {
+            if img == nil {
+                img = await Task.detached(priority: .userInitiated) {
+                    UIImage(contentsOfFile: url.path)
+                }.value
+            }
+        }
+    }
+}
+
