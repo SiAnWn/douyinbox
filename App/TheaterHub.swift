@@ -148,7 +148,7 @@ func hgDay(_ d: String, today: String) -> String {
 func hgArrow(_ ch: RankChange?) -> (String, Color)? {
     guard let ch else { return nil }
     switch ch.kind.rawValue {
-    case 0: return ("新", Color.orange)
+    case 0: return ("新", HgAcc.c)
     case 1: return ("↑" + (ch.places > 0 ? "\(ch.places)" : ""), Color.red)
     case 2: return ("↓" + (ch.places > 0 ? "\(ch.places)" : ""), Color.green)
     default: return nil
@@ -1152,11 +1152,11 @@ private struct TheaterSearchTab: View {
                             Button { vm.setFilter(i) } label: {
                                 Text(name)
                                     .font(.system(size: 13, weight: on ? .semibold : .regular))
-                                    .foregroundStyle(on ? Color.orange : Color.primary)
+                                    .foregroundStyle(on ? HgAcc.c : Color.primary)
                                     .padding(.horizontal, 14).padding(.vertical, 6)
-                                    .background(Capsule().fill(on ? Color.orange.opacity(0.13)
+                                    .background(Capsule().fill(on ? HgAcc.c.opacity(0.13)
                                                                 : Color.gray.opacity(0.10)))
-                                    .overlay(Capsule().strokeBorder(on ? Color.orange.opacity(0.55)
+                                    .overlay(Capsule().strokeBorder(on ? HgAcc.c.opacity(0.55)
                                                                      : Color.clear, lineWidth: 1))
                             }
                             .buttonStyle(.plain)
@@ -1402,7 +1402,7 @@ private struct ChipScroller: View {
                         Text(pair.0)
                             .font(.footnote)
                             .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Capsule().fill(pair.1 ? Color.orange.opacity(0.9) : Color.gray.opacity(0.18)))
+                            .background(Capsule().fill(pair.1 ? HgAcc.c.opacity(0.9) : Color.gray.opacity(0.18)))
                             .foregroundStyle(pair.1 ? .white : .primary)
                     }
                 }
@@ -1427,7 +1427,7 @@ private struct TextSegRow: View {
                                 .font(.system(size: 13, weight: p.1 ? .bold : .regular))
                                 .foregroundStyle(p.1 ? Color.primary : Color.secondary)
                             Capsule()
-                                .fill(p.1 ? Color.orange : Color.clear)
+                                .fill(p.1 ? HgAcc.c : Color.clear)
                                 .frame(width: 18, height: 3)
                         }
                     }
@@ -1452,9 +1452,9 @@ private struct MoreButton: View {
                     Text(busy ? "正在张罗…" : "加载更多")
                         .font(.footnote.weight(.semibold))
                 }
-                .foregroundStyle(.orange)
+                .foregroundStyle(HgAcc.c)
                 .padding(.horizontal, 22).padding(.vertical, 8)
-                .background(Capsule().strokeBorder(Color.orange.opacity(0.55), lineWidth: 1.2))
+                .background(Capsule().strokeBorder(HgAcc.c.opacity(0.55), lineWidth: 1.2))
             }
             .disabled(busy)
             if count > 0 {
@@ -1525,9 +1525,9 @@ private struct HeroCarousel: View {
                             VStack(alignment: .leading, spacing: 7) {
                                 Text("红果短剧")
                                     .font(.system(size: 9, weight: .semibold))
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(HgAcc.c)
                                     .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(Capsule().fill(.orange.opacity(0.16)))
+                                    .background(Capsule().fill(HgAcc.c.opacity(0.16)))
                                 Text(s.title)
                                     .font(.system(size: 17, weight: .bold))
                                     .foregroundStyle(.white)
@@ -1544,7 +1544,7 @@ private struct HeroCarousel: View {
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 14).padding(.vertical, 6)
-                                    .background(Capsule().fill(Color.orange))
+                                    .background(Capsule().fill(HgAcc.c))
                             }
                             .frame(maxWidth: .infinity, maxHeight: 172, alignment: .topLeading)
                         }
@@ -1651,8 +1651,8 @@ private struct FlowGuess: View {
                     Button { tap(w) } label: {
                         Text(w).font(.footnote)
                             .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(Capsule().fill(Color.orange.opacity(0.15)))
-                            .foregroundStyle(.orange)
+                            .background(Capsule().fill(HgAcc.c.opacity(0.15)))
+                            .foregroundStyle(HgAcc.c)
                     }
                 }
             }
@@ -1684,9 +1684,9 @@ private struct RankTab: View {
                         Text(["筛选找片", "演员榜", "榜单", "新剧日历"][i])
                             .font(.system(size: 15, weight: on ? .bold : .regular))
                             .padding(.horizontal, 16).padding(.vertical, 8)
-                            .background(Capsule().fill(on ? Color.orange.opacity(0.16)
+                            .background(Capsule().fill(on ? HgAcc.c.opacity(0.16)
                                                          : Color.gray.opacity(0.12)))
-                            .foregroundStyle(on ? Color.orange : .primary)
+                            .foregroundStyle(on ? HgAcc.c : .primary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -1719,8 +1719,8 @@ private struct RankTab: View {
                                 }
                                 .font(.footnote.weight(.medium))
                                 .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(Capsule().fill(Color.orange.opacity(0.16)))
-                                .foregroundStyle(.orange)
+                                .background(Capsule().fill(HgAcc.c.opacity(0.16)))
+                                .foregroundStyle(HgAcc.c)
                             }
                             .padding(.leading, 12)
                         }
@@ -1843,9 +1843,9 @@ private struct ActorBoard: View {
                         Text(["总榜", "男演员", "女演员"][i])
                             .font(.footnote.weight(i == seg ? .bold : .regular))
                             .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Capsule().fill(i == seg ? Color.orange.opacity(0.16)
+                            .background(Capsule().fill(i == seg ? HgAcc.c.opacity(0.16)
                                                                  : Color.gray.opacity(0.12)))
-                            .foregroundStyle(i == seg ? Color.orange : .primary)
+                            .foregroundStyle(i == seg ? HgAcc.c : .primary)
                     }
                 }
                 if vm.genderBusy { ProgressView().controlSize(.small) }
@@ -1944,7 +1944,7 @@ struct PodiumCard: View {
         .padding(.bottom, 2)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [Color.orange.opacity(0.12), Color.white.opacity(0.92)],
+                .fill(LinearGradient(colors: [HgAcc.c.opacity(0.12), Color.white.opacity(0.92)],
                                      startPoint: .top, endPoint: .center))
         )
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -2105,8 +2105,8 @@ private struct SelectedBar: View {
                                 Text(it.1 + " ✕")
                                     .font(.footnote)
                                     .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(Capsule().fill(Color.orange.opacity(0.15)))
-                                    .foregroundStyle(.orange)
+                                    .background(Capsule().fill(HgAcc.c.opacity(0.15)))
+                                    .foregroundStyle(HgAcc.c)
                             }
                         }
                     }
@@ -2142,9 +2142,9 @@ private struct NewTab: View {
                                     Text(hgDay(d, today: today))
                                         .font(.footnote.weight(.medium))
                                         .padding(.horizontal, 12).padding(.vertical, 7)
-                                        .background(Capsule().fill(d == vm.date ? Color.orange.opacity(0.16)
+                                        .background(Capsule().fill(d == vm.date ? HgAcc.c.opacity(0.16)
                                                                        : Color.gray.opacity(0.12)))
-                                        .foregroundStyle(d == vm.date ? Color.orange : .primary)
+                                        .foregroundStyle(d == vm.date ? HgAcc.c : .primary)
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -2196,7 +2196,7 @@ private struct CastRowView: View {
         HStack(spacing: 10) {
             Text("\(it.position)")
                 .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(it.position <= 3 ? Color.orange : .secondary)
+                .foregroundStyle(it.position <= 3 ? HgAcc.c : .secondary)
                 .frame(width: 26)
                     AsyncImage(url: URL(string: hgImgURL(it.avatarUrl.isEmpty ? it.coverUrl : it.avatarUrl))) {
                 $0.resizable().scaledToFill()
@@ -2249,7 +2249,7 @@ private struct CastPodium: View {
                 .lineLimit(1)
                 .padding(.top, 6)
             Text(it.score)
-                .font(.caption2).foregroundStyle(.orange)
+                .font(.caption2).foregroundStyle(HgAcc.c)
         }
         .padding(.vertical, 4)
     }
@@ -2493,7 +2493,7 @@ struct TheaterDetailView: View {
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16).padding(.vertical, 12)
-                        .background(LinearGradient(colors: [.orange, Color(red: 1, green: 0.55, blue: 0.2)],
+                        .background(LinearGradient(colors: [HgAcc.c, HgAcc.deep],
                                                    startPoint: .leading, endPoint: .trailing))
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
@@ -2568,7 +2568,7 @@ struct TheaterDetailView: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(Color.orange))
+                    .background(Capsule().fill(HgAcc.c))
                 Text(sv.title)
                     .font(.system(size: 22, weight: .heavy))
                     .foregroundStyle(.primary)
@@ -2694,7 +2694,7 @@ struct TheaterDetailView: View {
                     .font(.body.weight(.bold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
-                    .background(Capsule().fill(Color.orange))
+                    .background(Capsule().fill(HgAcc.c))
                     .foregroundStyle(.white)
             }
             .buttonStyle(.plain)
@@ -2708,8 +2708,8 @@ struct TheaterDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
-                        .background(Capsule().fill(Color.orange.opacity(0.15)))
-                        .foregroundStyle(Color.orange)
+                        .background(Capsule().fill(HgAcc.c.opacity(0.15)))
+                        .foregroundStyle(HgAcc.c)
                 }
                 .buttonStyle(.plain)
             }
@@ -2747,7 +2747,7 @@ struct TheaterDetailView: View {
                                         .font(.footnote.weight(vol == i ? .bold : .regular))
                                         .monospacedDigit()
                                         .padding(.horizontal, 13).padding(.vertical, 7)
-                                        .background(Capsule().fill(vol == i ? Color.orange : Color.primary.opacity(0.07)))
+                                        .background(Capsule().fill(vol == i ? HgAcc.c : Color.primary.opacity(0.07)))
                                         .foregroundStyle(vol == i ? .white : .primary)
                                 }
                             }
@@ -2766,10 +2766,10 @@ struct TheaterDetailView: View {
                                 .monospacedDigit()
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(sel.contains(n) ? Color.orange.opacity(0.18)
+                                    .fill(sel.contains(n) ? HgAcc.c.opacity(0.18)
                                                           : Color(uiColor: .secondarySystemBackground)))
                                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(sel.contains(n) ? Color.orange : Color.clear,
+                                    .strokeBorder(sel.contains(n) ? HgAcc.c : Color.clear,
                                                   lineWidth: 1.3))
                                 // v1.10.80 已存那集挂绿章 缺哪集一眼看见
                                 .overlay(alignment: .topTrailing) {
@@ -2824,7 +2824,7 @@ struct TheaterDetailView: View {
                                         .frame(width: 56, height: 56)
                                         .overlay {
                                             if ce.avatar.isEmpty {
-                                                LinearGradient(colors: [Color.orange.opacity(0.7), Color.pink.opacity(0.7)],
+                                                LinearGradient(colors: [HgAcc.c.opacity(0.7), Color.pink.opacity(0.7)],
                                                                startPoint: .top, endPoint: .bottom)
                                                 Text(String(ce.name.prefix(1)))
                                                     .font(.system(size: 20, weight: .bold))
@@ -2915,7 +2915,7 @@ private struct GonePage: View {
                     Text("看看演员「\(want.title)」")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Capsule().fill(Color.orange))
+                        .background(Capsule().fill(HgAcc.c))
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)

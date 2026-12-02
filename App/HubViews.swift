@@ -28,7 +28,7 @@ struct StashHubView: View {
                             Text(segNames[i])
                                 .font(.system(size: 11, weight: seg == i ? .bold : .medium))
                         }
-                        .foregroundStyle(seg == i ? Color.orange : Color.secondary)
+                        .foregroundStyle(seg == i ? HgAcc.c : Color.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
                         .background {

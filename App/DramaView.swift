@@ -175,7 +175,7 @@ struct DramaEpisodes: View {
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(Color.orange))
+                        .background(Capsule().fill(HgAcc.c))
                     Text(series.name)
                         .font(.system(size: 22, weight: .heavy))
                         .foregroundStyle(.white)   // v175 暗色审计: 英雄区恒为深帽檐衬底, 旧 .primary 浅色模式=黑字压黑底
@@ -217,7 +217,7 @@ struct DramaEpisodes: View {
                             .foregroundStyle(.secondary)
                     }
                     if !score.isEmpty {
-                        Text(score).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                        Text(score).font(.caption2.weight(.semibold)).foregroundStyle(HgAcc.c)
                     }
                     Spacer(minLength: 0)
                 }
@@ -228,7 +228,7 @@ struct DramaEpisodes: View {
                     Text(desc).font(.footnote).foregroundStyle(.secondary)
                         .lineLimit(descMore ? 0 : 2)
                     Button { descMore.toggle() } label: {
-                        Text(descMore ? "收起" : "展开").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                        Text(descMore ? "收起" : "展开").font(.caption2.weight(.semibold)).foregroundStyle(HgAcc.c)
                     }
                 }
                 .padding(.horizontal, 14)
@@ -259,9 +259,9 @@ struct DramaEpisodes: View {
                         Image(systemName: "play.fill").font(.system(size: 10))
                         Text("从头观看").font(.caption.weight(.semibold))
                     }
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(HgAcc.c)
                     .padding(.horizontal, 12).padding(.vertical, 5)
-                    .background(Capsule().fill(Color.orange.opacity(0.14)))
+                    .background(Capsule().fill(HgAcc.c.opacity(0.14)))
                 }
             }
             .padding(.horizontal, 14)
@@ -275,19 +275,19 @@ struct DramaEpisodes: View {
                                 .fill(Color(.secondarySystemGroupedBackground))
                             Text("\(epNo(v, i))").font(.system(size: 15, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
-                                .foregroundStyle(part ? Color.orange : Color.primary)
+                                .foregroundStyle(part ? HgAcc.c : Color.primary)
                         }
                         .frame(height: 42)
                         .overlay(alignment: .topTrailing) {
                             if part {
-                                Circle().fill(Color.orange).frame(width: 6, height: 6).padding(4)
+                                Circle().fill(HgAcc.c).frame(width: 6, height: 6).padding(4)
                             } else if played {
                                 Image(systemName: "checkmark").font(.system(size: 8, weight: .bold))
                                     .foregroundStyle(Color.green).padding(4)
                             }
                         }
                         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(part ? Color.orange.opacity(0.55) : Color.primary.opacity(0.05),
+                            .strokeBorder(part ? HgAcc.c.opacity(0.55) : Color.primary.opacity(0.05),
                                           lineWidth: part ? 1 : 0.5))
                     }.buttonStyle(.plain)
                     .contextMenu {

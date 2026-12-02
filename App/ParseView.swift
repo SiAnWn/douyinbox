@@ -204,9 +204,9 @@ struct ParseView: View {
                         Task { await parseWithFreshClip() }
                     } label: {
                         HStack(spacing: 5) {
-                            if busy { ProgressView().tint(.orange) }
+                            if busy { ProgressView().tint(HgAcc.c) }
                             Text(busy ? "处理中" : "开始")
-                                .font(.system(size: 14, weight: .bold)).foregroundStyle(.orange)
+                                .font(.system(size: 14, weight: .bold)).foregroundStyle(HgAcc.c)
                         }
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .background(Capsule().fill(Color.white))
@@ -321,9 +321,9 @@ struct ParseView: View {
                             }
                         } label: {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
+                                .font(.system(size: 13, weight: .bold)).foregroundStyle(HgAcc.c)
                                 .frame(width: 38, height: 38)
-                                .background(Circle().fill(Color.orange.opacity(0.14)))
+                                .background(Circle().fill(HgAcc.c.opacity(0.14)))
                         }.buttonStyle(.plain)
                     }
                     .padding(10)

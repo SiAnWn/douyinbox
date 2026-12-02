@@ -431,7 +431,7 @@ struct BoxBrowserView: View {
             Spacer(minLength: 4)
             Button { m.collect() } label: {
                 if m.collecting { ProgressView().controlSize(.small) }
-                else { Image(systemName: "wand.and.stars").foregroundStyle(.orange) }
+                else { Image(systemName: "wand.and.stars").foregroundStyle(HgAcc.c) }
             }
             .disabled(m.collecting || m.currentURL.isEmpty)
             Button {
@@ -447,7 +447,7 @@ struct BoxBrowserView: View {
                                 .font(.caption2).bold()
                                 .foregroundStyle(.white)
                                 .padding(4)
-                                .background(Circle().fill(.orange))
+                                .background(Circle().fill(HgAcc.c))
                                 .offset(x: 8, y: -8)
                         }
                     }

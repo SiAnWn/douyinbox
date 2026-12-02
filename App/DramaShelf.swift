@@ -300,14 +300,14 @@ struct ShelfGrid<Destination: View>: View {
                             .clipped()
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("接着看").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                            Text("接着看").font(.caption2.weight(.semibold)).foregroundStyle(HgAcc.c)
                             Text(h.epN > 0 ? "\(h.seriesName) · 第\(h.epN)集" : h.seriesName)
                                 .font(.system(size: 12, weight: .semibold)).lineLimit(1)
                             Text("已看 " + String(format: "%02d:%02d", Int(h.watched) / 60, Int(h.watched) % 60))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "play.circle.fill").font(.system(size: 30)).foregroundStyle(.orange)
+                        Image(systemName: "play.circle.fill").font(.system(size: 30)).foregroundStyle(HgAcc.c)
                     }
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
@@ -321,8 +321,8 @@ struct ShelfGrid<Destination: View>: View {
                     Button { sortMode = i } label: {
                         Text(t).font(.system(size: 11, weight: sortMode == i ? .bold : .regular))
                             .padding(.horizontal, 10).padding(.vertical, 4)
-                            .background(Capsule().fill(sortMode == i ? Color.orange.opacity(0.16) : Color.gray.opacity(0.12)))
-                            .foregroundStyle(sortMode == i ? Color.orange : .primary)
+                            .background(Capsule().fill(sortMode == i ? HgAcc.c.opacity(0.16) : Color.gray.opacity(0.12)))
+                            .foregroundStyle(sortMode == i ? HgAcc.c : .primary)
                     }
                 }
             }
@@ -395,7 +395,7 @@ struct ShelfGrid<Destination: View>: View {
                                         if sn > 0 {
                                             Text("第\(sn)季")
                                                 .font(.caption2.weight(.semibold))
-                                                .foregroundStyle(.orange)
+                                                .foregroundStyle(HgAcc.c)
                                         }
                                     }
                                 }
@@ -467,7 +467,7 @@ struct ShelfGrid<Destination: View>: View {
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .padding(.horizontal, 6).padding(.vertical, 2.5)
-                        .background(Capsule().fill(pack ? Color.orange.opacity(0.92) : Color.black.opacity(0.38)))
+                        .background(Capsule().fill(pack ? HgAcc.c.opacity(0.92) : Color.black.opacity(0.38)))
                         .overlay(Capsule().strokeBorder(.white.opacity(pack ? 0.0 : 0.18), lineWidth: 0.5))
                         .padding(5)
                 }
@@ -504,7 +504,7 @@ private struct RebindSheet: View {
                 Toggle(isOn: $solo) {
                     Text("钦定单剧 · 谁也别想把它塞进合集").font(.footnote)
                 }
-                .tint(.orange)
+                .tint(HgAcc.c)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
                 if busy && rows.isEmpty {
@@ -531,7 +531,7 @@ private struct RebindSheet: View {
                     .listStyle(.plain)
                 }
                 if !note.isEmpty && !rows.isEmpty {
-                    Text(note).font(.footnote).foregroundStyle(.orange)
+                    Text(note).font(.footnote).foregroundStyle(HgAcc.c)
                         .frame(maxWidth: .infinity).padding(6)
                 }
             }

@@ -96,7 +96,7 @@ struct LibraryView: View {
         let filtered = !filterTags.isEmpty || !search.isEmpty
         return HStack(spacing: 8) {
             Text("\(list.count)")
-                .font(.system(size: 24, weight: .heavy)).foregroundStyle(.orange)
+                .font(.system(size: 24, weight: .heavy)).foregroundStyle(HgAcc.c)
                 .minimumScaleFactor(0.6).lineLimit(1)
             Text(filtered ? "个 · \(fmtGB(total)) · 筛选中" : "个 · \(fmtGB(total))")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
@@ -107,7 +107,7 @@ struct LibraryView: View {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.gray.opacity(0.18))
-                        Capsule().fill(Color.orange)
+                        Capsule().fill(HgAcc.c)
                             .frame(width: max(6, geo.size.width * CGFloat(frac)))
                     }
                 }
@@ -142,15 +142,15 @@ struct LibraryView: View {
                 Button { showNewTag = true } label: {
                     Text("＋ 新建标签").font(.footnote)
                         .padding(.horizontal, 10).padding(.vertical, 5)
-                        .foregroundStyle(.orange)
-                        .overlay(Capsule().strokeBorder(Color.orange.opacity(0.6),
+                        .foregroundStyle(HgAcc.c)
+                        .overlay(Capsule().strokeBorder(HgAcc.c.opacity(0.6),
                                                         style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                 }.buttonStyle(.plain)
                 if !filterTags.isEmpty {   // v1.10.180 一键清空筛选
                     Button { filterTags = [] } label: {
                         Label("清空", systemImage: "xmark.circle.fill").font(.footnote)
                             .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(Capsule().fill(Color.orange.opacity(0.13)))
+                            .background(Capsule().fill(HgAcc.c.opacity(0.13)))
                     }
                     .buttonStyle(.plain)
                 }
@@ -174,7 +174,7 @@ struct LibraryView: View {
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(on ? Color.orange   // v171 橙档统一: 蓝标签与全盒橙语言打架
+            .background(on ? HgAcc.c   // v171 橙档统一: 蓝标签与全盒橙语言打架
                            : Color(UIColor.tertiarySystemFill))   // 浅色/深色模式都清晰
             .foregroundStyle(on ? Color.white : Color.primary)
             .clipShape(Capsule())
@@ -203,11 +203,11 @@ struct LibraryView: View {
                 .foregroundStyle(.secondary)
         }
         .font(.system(size: 17))
-        .foregroundStyle(.orange)
+        .foregroundStyle(HgAcc.c)
         .buttonStyle(.plain)
         .padding(.horizontal, 22).padding(.vertical, 12)
         .background(Capsule().fill(.regularMaterial))
-        .overlay(Capsule().strokeBorder(Color.orange.opacity(0.30), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(HgAcc.c.opacity(0.30), lineWidth: 1))
         .padding(.bottom, 8)
     }
 
@@ -235,7 +235,7 @@ struct LibraryView: View {
                         if !selMode { sel.removeAll() }
                     } label: {
                         Image(systemName: selMode ? "checkmark.circle.fill" : "checkmark.circle")
-                            .foregroundStyle(selMode ? Color.orange : Color.primary)
+                            .foregroundStyle(selMode ? HgAcc.c : Color.primary)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -342,7 +342,7 @@ struct LibraryView: View {
                                         if app.exportingID == v.id {
                                             Text("提取中…")
                                                 .font(.caption2).foregroundStyle(.white)
-                                                .padding(4).background(.orange.opacity(0.85), in: Capsule())
+                                                .padding(4).background(HgAcc.c.opacity(0.85), in: Capsule())
                                                 .padding(4)
                                         }
                                     }
@@ -361,7 +361,7 @@ struct LibraryView: View {
                                         GeometryReader { geo in
                                             if let f = ProgressStore.frac(v.id), f > 0.02 {
                                                 Rectangle()
-                                                    .fill(Color.orange)
+                                                    .fill(HgAcc.c)
                                                     .frame(width: geo.size.width * CGFloat(min(f, 1)), height: 3)
                                                     .offset(y: geo.size.height - 3)
                                             }
@@ -374,13 +374,13 @@ struct LibraryView: View {
                                                 Color.black.opacity(0.30)
                                                 Image(systemName: "checkmark.circle.fill")
                                                     .font(.system(size: 30, weight: .semibold))
-                                                    .foregroundStyle(.white, Color.orange)
+                                                    .foregroundStyle(.white, HgAcc.c)
                                             }
                                         }
                                     }
                                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)   // v175 选中描橙边
-                                        .strokeBorder(picked ? Color.orange : Color.primary.opacity(0.10),
+                                        .strokeBorder(picked ? HgAcc.c : Color.primary.opacity(0.10),
                                                       lineWidth: picked ? 2.5 : 0.5))   // v181 影撤后描边补一档轮廓
                                 TitleDuo(raw: v.title)   // v183 一行作者二行文案
                             }
@@ -645,7 +645,7 @@ struct ResBadge: View {
             .font(.system(size: 9, weight: .semibold))
             .foregroundStyle(Color(red: 0.15, green: 0.09, blue: 0.0))   // v180 橙徽深字(浅色模式发虚案终治)
             .padding(.horizontal, 5).padding(.vertical, 2)
-            .background(Capsule().fill(Color.orange))
+            .background(Capsule().fill(HgAcc.c))
             .padding(5)
             .opacity(res.isEmpty ? 0 : 1)
             .task(id: v.url) {

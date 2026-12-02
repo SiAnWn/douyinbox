@@ -36,7 +36,7 @@ private struct SmileFace: View {
     var body: some View {
         Image(systemName: "face.smiling")
             .font(.system(size: size))
-            .foregroundStyle(.orange)
+            .foregroundStyle(HgAcc.c)
     }
 }
 
@@ -57,7 +57,7 @@ struct BoxLiveActivity: Widget {
                     .padding(.trailing, 4)
                 if ctx.state.phase == "parsed" {
                     Button("下载", intent: IslandDownloadIntent(link: ctx.state.link))
-                        .buttonStyle(.borderedProminent).tint(.orange)
+                        .buttonStyle(.borderedProminent).tint(HgAcc.c)
                 }
             }
             .padding(12)
@@ -92,7 +92,7 @@ struct BoxLiveActivity: Widget {
                                 .buttonStyle(.borderedProminent).tint(.blue)
                             if s.phase == "parsed" {
                                 Button("开始下载", intent: IslandDownloadIntent(link: s.link))
-                                    .buttonStyle(.borderedProminent).tint(.orange)
+                                    .buttonStyle(.borderedProminent).tint(HgAcc.c)
                             }
                             Button("待命", intent: IslandStandbyIntent())
                                 .buttonStyle(.bordered)

@@ -745,7 +745,7 @@ struct InlinePlayer: View {
                                         .padding(3)
                                 }
                                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(i == eIdx ? Color.orange : Color.clear, lineWidth: 2))
+                                    .strokeBorder(i == eIdx ? HgAcc.c : Color.clear, lineWidth: 2))
                         }.buttonStyle(.plain)
                     }
                 }
@@ -772,7 +772,7 @@ struct InlinePlayer: View {
                 Image(systemName: icon).font(.system(size: 19))
                 Text(label).font(.system(size: 9))
             }
-            .foregroundStyle(on ? Color.orange : .white)
+            .foregroundStyle(on ? HgAcc.c : .white)
             .frame(width: 44, height: 44)
             .background(Capsule().fill(.black.opacity(0.45)))
         }.buttonStyle(.plain)
@@ -1000,7 +1000,7 @@ struct EpisodePlayer: View {
                                         .padding(3)
                                 }
                                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(i == index ? Color.orange : Color.clear, lineWidth: 2))
+                                    .strokeBorder(i == index ? HgAcc.c : Color.clear, lineWidth: 2))
                         }.buttonStyle(.plain)
                     }
                 }
@@ -1040,7 +1040,7 @@ struct EpisodePlayer: View {
                 Image(systemName: icon).font(.system(size: 19))
                 Text(label).font(.system(size: 9))
             }
-            .foregroundStyle(on ? Color.orange : .white)
+            .foregroundStyle(on ? HgAcc.c : .white)
             .frame(width: 44, height: 44)
             .background(Capsule().fill(.black.opacity(0.45)))
         }.buttonStyle(.plain)

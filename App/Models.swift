@@ -406,15 +406,15 @@ struct EmptyArt<Actions: View>: View {
         VStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .fill(LinearGradient(colors: [Color.orange.opacity(0.20), Color.orange.opacity(0.05)],
+                    .fill(LinearGradient(colors: [HgAcc.c.opacity(0.20), HgAcc.c.opacity(0.05)],
                                          startPoint: .top, endPoint: .bottom))
                     .frame(width: 104, height: 104)
                 Circle()
-                    .strokeBorder(Color.orange.opacity(0.30), lineWidth: 1)
+                    .strokeBorder(HgAcc.c.opacity(0.30), lineWidth: 1)
                     .frame(width: 104, height: 104)
                 Image(systemName: icon)
                     .font(.system(size: 40, weight: .medium))
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(HgAcc.c)
             }
             Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
             if !hint.isEmpty {

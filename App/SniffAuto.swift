@@ -373,7 +373,7 @@ struct SniffAutoView: View {
                     Spacer()
                 }
                 .padding(.vertical, 4)
-                if !vm.hint.isEmpty { Text(vm.hint).font(.footnote).foregroundStyle(.orange) }
+                if !vm.hint.isEmpty { Text(vm.hint).font(.footnote).foregroundStyle(HgAcc.c) }
             } header: {
                 Text("逐集开页→嗅本集→验货→入库；每集间歇防风控，页面底部小窗可看现场")
             }

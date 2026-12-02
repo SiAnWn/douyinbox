@@ -133,7 +133,7 @@ struct SettingsView: View {
                                 Text("演员 · 评分 · 分类 · 简介 · 官方封面，一部一次查询，匿名零配额")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
-                        } icon: { PlateIcon(sys: "person.2.badge.plus", color: .orange) }
+                        } icon: { PlateIcon(sys: "person.2.badge.plus", color: HgAcc.c) }
                     }
                     .disabled(metaBusy)
                     NavigationLink {

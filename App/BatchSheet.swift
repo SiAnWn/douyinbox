@@ -22,7 +22,7 @@ struct BatchSheet: View {
                     Text(mix.name).font(.headline)
                     Text("\(mix.eps.count) 集 · 本机已有 \(existing) 集 · 待下 \(mix.eps.count - existing - junkCount) 集"
                          + (junkCount > 0 ? "\n⚠️ \(junkCount) 集是官方卡片/预告碎料（已自动跳过，去抖音或红果 App 看）" : ""))
-                        .font(.footnote).foregroundStyle(junkCount > 0 ? .orange : .secondary)
+                        .font(.footnote).foregroundStyle(junkCount > 0 ? HgAcc.c : .secondary)
                 }
                 Section {
                     Button {
@@ -38,7 +38,7 @@ struct BatchSheet: View {
                                      : "订阅此合集（自动发现新集，一键追更）",
                               systemImage: subbed ? "bell.fill" : "bell")
                     }
-                    .foregroundStyle(subbed ? Color.orange : Color.accentColor)
+                    .foregroundStyle(subbed ? HgAcc.c : Color.accentColor)
                 }
                 Section("存放位置") {
                     Picker("位置", selection: $base) {
@@ -103,7 +103,7 @@ struct BatchSheet: View {
                              + (runner.failed > 0 ? "，失败 \(runner.failed) 集" : "")).font(.callout)
                         if !runner.junkEps.isEmpty {
                             Text("碎料缺集（\(runner.junkEps.count) 集）· 逐集点开浏览器补漏：")
-                                .font(.footnote).bold().foregroundStyle(.orange)
+                                .font(.footnote).bold().foregroundStyle(HgAcc.c)
                             ForEach(runner.junkEps) { ep in
                                 Button {
                                     patchEp = ep

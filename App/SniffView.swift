@@ -258,8 +258,8 @@ struct SniffView: View {
                                             Text(s.tag)
                                                 .font(.caption2).bold()
                                                 .padding(.horizontal, 6).padding(.vertical, 2)
-                                                .background(s.tag.contains("1080") ? Color.orange.opacity(0.3) : Color.gray.opacity(0.2))
-                                                .foregroundStyle(s.tag.contains("1080") ? Color.orange : Color.secondary)
+                                                .background(s.tag.contains("1080") ? HgAcc.c.opacity(0.3) : Color.gray.opacity(0.2))
+                                                .foregroundStyle(s.tag.contains("1080") ? HgAcc.c : Color.secondary)
                                                 .clipShape(Capsule())
                                         }
                                         Text(s.id).font(.caption2).lineLimit(1).foregroundStyle(.secondary)
