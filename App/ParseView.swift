@@ -173,10 +173,12 @@ struct ParseView: View {
     }
 
     // v1.10.167 投币口换 A 皮: 橙渐变大卡 + 白胶囊粘贴条 + 白药丸开始钮(动作与旧橙钮同一条链)
+    // v1.10.194 用户挑中绛红绒幕: 深红渐变卡+红光晕，白胶囊与橙字开始钮照旧
     private var heroCard: some View {
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [Color.orange, Color(red: 1.0, green: 0.36, blue: 0.08)],
+                .fill(LinearGradient(colors: [Color(red: 163.0 / 255.0, green: 36.0 / 255.0, blue: 54.0 / 255.0),
+                                              Color(red: 74.0 / 255.0, green: 13.0 / 255.0, blue: 24.0 / 255.0)],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
             VStack(alignment: .leading, spacing: 12) {
                 Text("粘贴链接，秒收入库")
@@ -225,7 +227,7 @@ struct ParseView: View {
             }
             .padding(18)
         }
-        .shadow(color: Color.orange.opacity(0.30), radius: 12, y: 5)
+        .shadow(color: Color(red: 194.0 / 255.0, green: 42.0 / 255.0, blue: 63.0 / 255.0).opacity(0.30), radius: 12, y: 5)
     }
     // 中部: 最近投喂续投横滑条, 点海报 → 切场页 + 推该剧详情(补投缺集/连播)
     private var recentStrip: some View {
