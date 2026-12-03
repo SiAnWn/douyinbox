@@ -399,16 +399,16 @@ enum HLS {
         }
         if let e = writeErr {
             try? FileManager.default.removeItem(at: outFile)
-            try? sidecar.map { FileManager.default.removeItem(at: $0) }
+            try? sidecar.map { try FileManager.default.removeItem(at: $0) }
             throw GError.failed("写盘失败: \(e)")
         }
         if !SavePaths.write(outFile, rel: destRel) {
             try? FileManager.default.removeItem(at: outFile)
-            try? sidecar.map { FileManager.default.removeItem(at: $0) }
+            try? sidecar.map { try FileManager.default.removeItem(at: $0) }
             throw GError.failed("保存到库失败")
         }
         try? FileManager.default.removeItem(at: outFile)      // 普通模式退 tmp；resume 模式退稳定区(成品已在库)
-        try? sidecar.map { FileManager.default.removeItem(at: $0) }
+        try? sidecar.map { try FileManager.default.removeItem(at: $0) }
         return destRel
     }
 

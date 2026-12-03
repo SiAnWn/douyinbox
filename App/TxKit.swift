@@ -8,7 +8,7 @@ import Compression
 // 两级协议（按 D:\AI\handoff\avbox_txvlog 交接单逐字节复刻）：
 //   ① 盒子后端(怪手 AVBox, http://IP:6868, 18 池轮换) GET box/api/splash → token_txvlog（每日变，绝不硬编码）
 //   ② 糖心站(7 域择路, POST txapi/*)：body = iv‖AES-256-CBC(gzip(json))，key = HMAC-SHA256 派生自 reqUid；
-//      sign = md5hex(salt + reqUid|ts|uri)_ts；响应 key 用响应头里的新 reqUid 再派生一次。
+//      sign = md5hex(salt + reqUid|ts|uri)_ts；响应 key 就用本请求的 reqUid 再派生（PC 实锤）。
 // 红线：糖心与盒子后端全是海外站 → 一律走 viaProxy 会话（尊重 Clash 节点），与红果 direct 会话泾渭分明。
 // 配方参数皆可 UserDefaults 覆写（TxCfg），上游换配方时改默认值即可，不烧死。
 
@@ -31,8 +31,7 @@ enum AvboxCrypto {
     static func rand16() -> Data { Data((0..<16).map { _ in UInt8.random(in: 0...255) }) }
 
     static func hmacSHA256(key: Data, msg: Data) -> Data {
-        let k = HMAC<SHA256>.authenticationKey(with: key)
-        return Data(HMAC<SHA256>.authentication(code: k, message: msg))
+        Data(HMAC<SHA256>.authenticationCode(for: msg, using: SymmetricKey(data: key)))
     }
 
     // gzip：Compression 框架输出实测可能是裸 deflate（v9.35 lift 血案），智能剥壳后套标准 gz 壳
@@ -78,8 +77,11 @@ enum AvboxCrypto {
             if flg & 0x08 != 0 { while off < d.count, d[off] != 0 { off += 1 }; off += 1 }   // FNAME
             if flg & 0x10 != 0 { while off < d.count, d[off] != 0 { off += 1 }; off += 1 }   // FCOMMENT
             if flg & 0x02 != 0 { off += 2 }                                                  // FHCRC
-            guard off + 4 <= d.count else { return nil }
-            return inflateRaw(d.subdata(in: off..<(d.count - 8)), hint: Int(readLE32(d, d.count - 4)))
+            guard off + 8 <= d.count else { return nil }   // 头后至少留 crc+isize 8 字节，防坏 FLG 把 off 顶过界
+            let payload = d.subdata(in: off..<(d.count - 8))
+            if let r = inflateRaw(payload, hint: Int(readLE32(d, d.count - 4))) { return r }
+            // 万一解码器只认 zlib 壳：借 78 9C 壳把裸 deflate 递过去（尾巴凑 4 字节让它吞）
+            return inflateZlib(Data([0x78, 0x9C]) + payload + Data(count: 4))
         }
         if d.count > 6, d[0] & 0x0f == 8, (Int(d[0]) << 8 | Int(d[1])) % 31 == 0 {
             if let r = inflateZlib(d) { return r }             // zlib 流
@@ -100,7 +102,7 @@ enum AvboxCrypto {
             d.withUnsafeBytes { ib in
                 compression_decode_buffer(ob.bindMemory(to: UInt8.self).baseAddress!, cap,
                                           ib.bindMemory(to: UInt8.self).baseAddress!, d.count, nil,
-                                          COMPRESSION_RAW)
+                                          COMPRESSION_ZLIB)
             }
         }
         guard n > 0 else { return nil }
@@ -250,7 +252,9 @@ final class AvboxBox {
             poolIdx += 1
             do {
                 let obj = try await getJSON(pool, path: "box/api/splash")
-                ud.set(JSONSerialization.data(withJSONObject: obj), forKey: "txSplashJSON")
+                if let jd = try? JSONSerialization.data(withJSONObject: obj) {
+                    ud.set(jd, forKey: "txSplashJSON")
+                }
                 ud.set(Date(), forKey: "txSplashAt")
                 dictCache = obj; dictAt = Date()
                 HGTrail.note("tx splash ok pool=" + pool)
@@ -297,8 +301,7 @@ final class AvboxBox {
             HGTrail.note("tx splash http=" + String(h.statusCode) + " body=" + String(text.prefix(120)))
             throw GError.failed("后端 HTTP \(h.statusCode)：\(String(text.prefix(80)))")
         }
-        guard JSONSerialization.isValidJSON(plain, nil),
-              let obj = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] else {
+        guard let obj = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] else {
             throw GError.failed("后端回的不是 json：\(String(text.prefix(60)))")
         }
         if let code = obj["code"] as? Int, code != 200 {
@@ -335,7 +338,7 @@ struct TxBlock: Decodable {
     let id: String
     let name: String?
     let type: String?
-    let items: [TxItem]?
+    var items: [TxItem]?   // var：应用层过滤纯图板块要就地改写
     enum CodingKeys: String, CodingKey { case id, name, type, items }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -448,7 +451,7 @@ final class AvboxTxVlog {
         throw GError.failed("糖心这次没谈拢：" + (lastErr?.localizedDescription ?? "线路抖动") + "，稍后再试")
     }
 
-    // 一次完整收发：组体加密签名 → POST → 响应头 reqUid 派生 key → 解密解 gzip
+    // 一次完整收发：组体加密签名 → POST → 用本请求 reqUid 派生 key → 解密解 gzip
     private func rawSend(_ dom: String, path: String, biz: [String: Any], token: String?) async throws -> [String: Any] {
         let reqUid = UUID().uuidString                     // 带连字符，每请求新造
         let ts = String(Int(Date().timeIntervalSince1970)) // 糖心的 ts 是【秒】(盒子后端是毫秒，别记混)
@@ -492,13 +495,8 @@ final class AvboxTxVlog {
             HGTrail.note("tx http=" + String(h.statusCode) + " " + path + " body=" + String(String(decoding: data, as: UTF8.self).prefix(100)))
             throw GError.http(h.statusCode)
         }
-        // 响应 key 用【响应头】的 reqUid 再派生（服务器每回都发新号）
-        var respUid = ""
-        for k in h.allHeaderKeys.map({ String($0) }) where k.lowercased() == "requid" {
-            respUid = h.value(forHTTPHeaderField: k) ?? ""; break
-        }
-        if respUid.isEmpty { respUid = h.value(forHTTPHeaderField: "requestid") ?? reqUid }
-        let rHex = respUid.replacingOccurrences(of: "-", with: "").lowercased()
+        // 解密钥匙就用本请求的 reqUid（PC 实锤：响应头那族 uid 是装饰不是钥匙）
+        let rHex = reqUid.replacingOccurrences(of: "-", with: "").lowercased()
         let rKey = AvboxCrypto.hmacSHA256(key: Data(TxCfg.hmacKey.utf8),
                                           msg: Data(AvboxCrypto.hexToBytes(String(rHex.prefix(32)))))
         guard data.count > 16,
@@ -531,7 +529,7 @@ final class AvboxTxVlog {
                 if let arr = dd[k] as? [[String: Any]] { return decodeBlocks(arr) }
             }
         }
-        HGTrail.note("tx navBlock shape unknown keys=" + (d as? [String: Any]).map { $0.keys.sorted().joined(separator: ",") }.joined())
+        HGTrail.note("tx navBlock shape unknown keys=" + ((d as? [String: Any]).map { $0.keys.sorted().joined(separator: ",") } ?? ""))
         return []
     }
     private func decodeBlocks(_ arr: [[String: Any]]) -> [TxBlock] {
