@@ -9,7 +9,7 @@ enum HLSSmart {
     // baseName 不含扩展名；返回实际保存的相对路径
     // resumeStem：透传给自写管线的断点续传档(糖心用)；Apple 原生腿无续传概念(它是兜底腿)
     static func download(baseName: String, m3u8Str: String, tok: HLSToken, preferApple: Bool,
-                         resumeStem: URL? = nil,
+                         resumeStem: URL? = nil, restuff: Bool = true,
                          progress: @escaping @Sendable (Double, Double) -> Void) async throws -> String {
         guard let m3u8 = URL(string: m3u8Str) else { throw GError.noStream }
         let refer = tok.referer.isEmpty ? m3u8Str : tok.referer
@@ -19,11 +19,11 @@ enum HLSSmart {
                 cookie: tok.cookie, destRel: baseName + ".mov", progress: progress) }
             catch { firstError = error }
             do { let rel = try await HLS.download(m3u8URLString: m3u8Str, tok: tok,
-                destRel: baseName + ".ts", resumeStem: resumeStem, progress: progress)
+                destRel: baseName + ".ts", resumeStem: resumeStem, restuff: restuff, progress: progress)
                 return rel } catch { throw firstError ?? error }
         } else {
             do { return try await HLS.download(m3u8URLString: m3u8Str, tok: tok,
-                destRel: baseName + ".ts", resumeStem: resumeStem, progress: progress) }
+                destRel: baseName + ".ts", resumeStem: resumeStem, restuff: restuff, progress: progress) }
             catch { firstError = error }
             do { return try await AppleHLS.shared.download(m3u8: m3u8, referer: refer,
                 cookie: tok.cookie, destRel: baseName + ".mov", progress: progress) }

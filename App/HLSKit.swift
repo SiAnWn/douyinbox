@@ -286,6 +286,7 @@ enum HLS {
     // 边下边把已写分片数记到旁边 <stem>.ts.json；下次调用方重新 GET 播放列表拿新签名后，
     // 跳过已写分片从 EOF 续传。清单总段数变了则视为换源，弃档重来。不给参数 = 原 tmp 行为不变。
     static func download(m3u8URLString: String, tok: HLSToken, destRel: String, resumeStem: URL? = nil,
+                         restuff: Bool = true,
                          progress: @escaping @Sendable (Double, Double) -> Void) async throws -> String {
         try AES.ensureReady()
         guard let first = URL(string: m3u8URLString) else { throw GError.noStream }
@@ -364,7 +365,8 @@ enum HLS {
                     let iv = segIVList[idx] ?? HLS.ivFromSeq(seq0 + idx)
                     bytes = AES.cbcDecrypt(bytes, key: kk, iv: iv)
                 }
-                bytes = TSRestuff.fix(bytes)          // 非标 TS 自动整形(ovod 类)
+                if restuff { bytes = TSRestuff.fix(bytes) }   // 非标 TS 自动整形(ovod 类)
+                // 糖心=标准 TS(PAT@0/PMT@0x1000/PCR 齐)，整形会把 PID 挪走毁容器 → restuff:false 直通
                 return (idx, bytes, nil)
             } catch let e as URLError where e.code == .cancelled {
                 return (idx, [], "cancel")            // 波内互撤不算阵亡（cancelAll 洪水）

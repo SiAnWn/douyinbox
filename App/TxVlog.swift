@@ -442,7 +442,7 @@ final class TxDetailVM: ObservableObject {
                 self.status = "搬运中（断过电再点同片会自动续传）"
                 let rel = try await HLSSmart.download(
                     baseName: relBase, m3u8Str: m3u8, tok: HLSToken(), preferApple: false,
-                    resumeStem: stem
+                    resumeStem: stem, restuff: false
                 ) { f, bps in
                     Task { @MainActor in
                         self.frac = max(self.frac, f)
