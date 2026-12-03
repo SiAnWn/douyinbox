@@ -1,7 +1,9 @@
 import Foundation
 
 // ============ 纯 Swift AES-128（表由 GF(2^8) 构造生成；含 FIPS-197 官方向量自检）============
-// 设计参照 N_m3u8DL-RE(MIT) 的解密思路；state 按列主序 b[4c+r]
+// 设计参照 N_m3u8DL-RE(MIT) 的解密思路；state 按列主序 b[4c+r]（FIPS-197 字节序：字节 i = 行 i%4 列 i//4）
+// 2026-12-03 真机首炸复盘：mix 旧版步长4取行当列 + 解密轮内 ark/invMix 先后颠倒，两连雷由自检当场逮住；
+// 修后 PC 镜像对 pycryptodome 神谕 ECB/CBC 60 组混战零差异（D:\AI\agent-tools\txvlog\aes_fixed.py）。
 enum AES {
     // 官方 FIPS-197 表(与 python 独立实现+双向官方向量验证一致 2026-11-13)
     static let sbox: [UInt8] = [
@@ -79,19 +81,22 @@ enum AES {
         }
     }
     static func mixColumns(_ s: inout [UInt8], inverse: Bool) {
+        // 列 c = 连续 4 字节 s[4c..4c+3]（真机首跑翻车案修复：旧代码步长4取的是行，串列混了）
         for c in 0..<4 {
-            let a0 = s[c], a1 = s[4 + c], a2 = s[8 + c], a3 = s[12 + c]
+            let a0 = s[4*c], a1 = s[4*c+1], a2 = s[4*c+2], a3 = s[4*c+3]
+            var o = [UInt8](repeating: 0, count: 4)
             if !inverse {
-                s[c]      = gmul(a0,2) ^ gmul(a1,3) ^ a2 ^ a3
-                s[4 + c]  = a0 ^ gmul(a1,2) ^ gmul(a2,3) ^ a3
-                s[8 + c]  = a0 ^ a1 ^ gmul(a2,2) ^ gmul(a3,3)
-                s[12 + c] = gmul(a0,3) ^ a1 ^ a2 ^ gmul(a3,2)
+                o[0] = gmul(a0,2) ^ gmul(a1,3) ^ a2 ^ a3
+                o[1] = a0 ^ gmul(a1,2) ^ gmul(a2,3) ^ a3
+                o[2] = a0 ^ a1 ^ gmul(a2,2) ^ gmul(a3,3)
+                o[3] = gmul(a0,3) ^ a1 ^ a2 ^ gmul(a3,2)
             } else {
-                s[c]      = gmul(a0,0x0E) ^ gmul(a1,0x0B) ^ gmul(a2,0x0D) ^ gmul(a3,0x09)
-                s[4 + c]  = gmul(a0,0x09) ^ gmul(a1,0x0E) ^ gmul(a2,0x0B) ^ gmul(a3,0x0D)
-                s[8 + c]  = gmul(a0,0x0D) ^ gmul(a1,0x09) ^ gmul(a2,0x0E) ^ gmul(a3,0x0B)
-                s[12 + c] = gmul(a0,0x0B) ^ gmul(a1,0x0D) ^ gmul(a2,0x09) ^ gmul(a3,0x0E)
+                o[0] = gmul(a0,0x0E) ^ gmul(a1,0x0B) ^ gmul(a2,0x0D) ^ gmul(a3,0x09)
+                o[1] = gmul(a0,0x09) ^ gmul(a1,0x0E) ^ gmul(a2,0x0B) ^ gmul(a3,0x0D)
+                o[2] = gmul(a0,0x0D) ^ gmul(a1,0x09) ^ gmul(a2,0x0E) ^ gmul(a3,0x0B)
+                o[3] = gmul(a0,0x0B) ^ gmul(a1,0x0D) ^ gmul(a2,0x09) ^ gmul(a3,0x0E)
             }
+            s[4*c] = o[0]; s[4*c+1] = o[1]; s[4*c+2] = o[2]; s[4*c+3] = o[3]
         }
     }
     static func addRoundKey(_ b: inout [UInt8], rk: [UInt8], round: Int) {
@@ -107,15 +112,20 @@ enum AES {
         }
     }
     static func decryptBlock(_ b: inout [UInt8], rk: [UInt8]) {
+        // 明文逆变换（原始轮钥）：轮内必须先 ark 后 invMix —— 旧代码 invMix 在前只对
+        // "钥调整过的等价逆密码"成立，用原始钥时解密往返必歪（真机自检第二炸）。
         addRoundKey(&b, rk: rk, round: 10)
+        shiftRows(&b, inverse: true)
+        subBytes(&b, inverse: true)
         var round = 9
-        while round >= 0 {
-            subBytes(&b, inverse: true)
-            shiftRows(&b, inverse: true)
-            if round > 0 { mixColumns(&b, inverse: true) }
+        while round >= 1 {
             addRoundKey(&b, rk: rk, round: round)
+            mixColumns(&b, inverse: true)
+            shiftRows(&b, inverse: true)
+            subBytes(&b, inverse: true)
             round -= 1
         }
+        addRoundKey(&b, rk: rk, round: 0)
     }
     // CBC 解密 + PKCS7 去尾
     static func cbcDecrypt(_ ct: [UInt8], key: [UInt8], iv: [UInt8]) -> [UInt8] {
@@ -146,7 +156,7 @@ enum AES {
             return
         }
         ready = true
-        let key: [UInt8] = [0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88,0x99,0xAA,0xBB,0xCC,0xDD,0xEE,0xFF]
+        let key: [UInt8] = [0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0D,0x0E,0x0F]  // FIPS-197 C.1：key≠pt，旧版把 key 抄成了 pt（第三雷）
         let pt:  [UInt8] = [0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88,0x99,0xAA,0xBB,0xCC,0xDD,0xEE,0xFF]
         let want:[UInt8] = [0x69,0xC4,0xE0,0xD8,0x6A,0x7B,0x04,0x30,0xD8,0xCD,0xB7,0x80,0x70,0xB4,0xC5,0x5A]
         let rk = expandKey(key)
