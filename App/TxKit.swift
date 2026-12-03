@@ -252,6 +252,10 @@ final class AvboxBox {
             poolIdx += 1
             do {
                 let obj = try await getJSON(pool, path: "box/api/splash")
+                // 验票入库：这池要真带糖心票才算数，没票的池不算成功（继续转池，v199）
+                guard AvboxBox.tokenValue(in: obj, TxCfg.tokenName) != nil else {
+                    throw GError.failed("池 \(pool) 票单里没有 " + TxCfg.tokenName)
+                }
                 if let jd = try? JSONSerialization.data(withJSONObject: obj) {
                     ud.set(jd, forKey: "txSplashJSON")
                 }
@@ -271,11 +275,25 @@ final class AvboxBox {
         throw GError.failed("盒子后端取票失败（三池全灭）。真凶多半是你的代理节点不伺候 6868 端口——**把 Clash 关掉进糖心取一次票，取到后代理开回来**（票缓存 24 小时）：\(lastErr?.localizedDescription ?? "")")
     }
 
+    // 票单取票：盒子真实形态是 data.token = [{id,name,token}] 数组（交接单 §3 白纸黑字，
+    // v198 真机炸出当天才认账——当初照着字典 shape 写瞎了）；字典形态兼容兜底。
+    static func tokenValue(in d: [String: Any], _ name: String) -> String? {
+        guard let data = d["data"] as? [String: Any] else { return nil }
+        switch data["token"] {
+        case let arr as [[String: Any]]:
+            for row in arr where row["name"] as? String == name {
+                if let t = row["token"] as? String, !t.isEmpty { return t }
+            }
+        case let m as [String: Any]:
+            if let t = m[name] as? String, !t.isEmpty { return t }
+        default: break
+        }
+        return nil
+    }
+
     func token(_ name: String) async throws -> String {
         let d = try await splashDict()
-        guard let data = d["data"] as? [String: Any],
-              let toks = data["token"] as? [String: Any],
-              let t = toks[name] as? String, !t.isEmpty else {
+        guard let t = AvboxBox.tokenValue(in: d, name) else {
             invalidate()
             throw GError.failed("后端票单里没有 " + name + "（上游可能换配方了）")
         }
