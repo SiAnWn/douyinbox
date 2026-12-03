@@ -32,6 +32,7 @@ struct SettingsView: View {
     @State private var hgMsg = ""
     @State private var metaMsg = ""
     @State private var metaBusy = false
+    @AppStorage("txOn") private var txSw = true    // 糖心源开关（票死熔断会自动拨灭）
 
     var body: some View {
         NavigationStack {
@@ -147,6 +148,18 @@ struct SettingsView: View {
                             }
                         } icon: { PlateIcon(sys: "text.bubble", color: .teal) }
                     }
+                    NavigationLink {
+                        TxVlogView()
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("糖心 vlog")
+                                Text("海外源 · 1080p HLS 整片直下 · 存进私密架（面容锁后），断电再点自动续传")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { PlateIcon(sys: "heart.circle.fill", color: HgAcc.c) }
+                    }
+                    Toggle("糖心源开关（线路不通或票死会自动拨灭；红果、抖音不受牵连）", isOn: $txSw)
                     if !metaMsg.isEmpty { Text(metaMsg).font(.caption).foregroundStyle(.secondary) }
                 }
                 Section("灵动岛") {

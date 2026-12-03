@@ -272,7 +272,10 @@ enum HLS {
     }
 
     // 拉取+解密+合并写成一个 .ts；返回实际保存的相对路径
-    static func download(m3u8URLString: String, tok: HLSToken, destRel: String,
+    // resumeStem(v1.10.196 糖心断点续传)：给了就把输出固定在它(Documents 稳定区，勿给 tmp——iOS 会清)，
+    // 边下边把已写分片数记到旁边 <stem>.ts.json；下次调用方重新 GET 播放列表拿新签名后，
+    // 跳过已写分片从 EOF 续传。清单总段数变了则视为换源，弃档重来。不给参数 = 原 tmp 行为不变。
+    static func download(m3u8URLString: String, tok: HLSToken, destRel: String, resumeStem: URL? = nil,
                          progress: @escaping @Sendable (Double, Double) -> Void) async throws -> String {
         try AES.ensureReady()
         guard let first = URL(string: m3u8URLString) else { throw GError.noStream }
@@ -302,18 +305,43 @@ enum HLS {
         let seq0 = m.seqStart
         let tokLocal = tok
 
-        let outFile = FileManager.default.temporaryDirectory
-            .appendingPathComponent("hls_\(Int(Date().timeIntervalSince1970)).ts")
-        FileManager.default.createFile(atPath: outFile.path, contents: Data())
-        guard let fh = FileHandle(forWritingAtPath: outFile.path) else { throw GError.failed("打不开临时输出") }
-        if let idat = initData { try? fh.write(contentsOf: idat) }
+        // —— 输出文件：resume 模式钉死在 Documents 稳定区，普通模式照旧 tmp 一次性 ——
+        var flushed = 0
+        let outFile: URL
+        let sidecar = resumeStem.map { $0.appendingPathExtension("json") }
+        if let stem = resumeStem {
+            try? FileManager.default.createDirectory(at: stem.deletingLastPathComponent(), withIntermediateDirectories: true)
+            outFile = stem
+            var stored = 0, storedTotal = 0
+            if let sd = try? Data(contentsOf: sidecar!),
+               let obj = try? JSONSerialization.jsonObject(with: sd) as? [String: Any] {
+                stored = obj["flushed"] as? Int ?? 0
+                storedTotal = obj["total"] as? Int ?? 0
+            }
+            let fileOK = (FileManager.default.fileExists(atPath: stem.path)
+                && ((try? FileManager.default.attributesOfItem(atPath: stem.path)[.size] as? Int) ?? 0) > 0)
+            if fileOK, stored > 0, stored < total, storedTotal == 0 || storedTotal == total {
+                flushed = stored                        // 续传：跳过已写分片，从 EOF 续
+            } else {
+                flushed = 0                             // 无档/清单换段数/可疑 → 弃档重来
+                FileManager.default.createFile(atPath: stem.path, contents: Data())
+                try? FileManager.default.removeItem(at: sidecar!)
+            }
+            HGTrail.note("tx hls resume start flushed=" + String(flushed) + "/" + String(total))
+        } else {
+            outFile = FileManager.default.temporaryDirectory
+                .appendingPathComponent("hls_\(Int(Date().timeIntervalSince1970)).ts")
+            FileManager.default.createFile(atPath: outFile.path, contents: Data())
+        }
+        guard let fh = FileHandle(forWritingAtPath: outFile.path) else { throw GError.failed("打不开输出文件") }
+        if flushed == 0, let idat = initData { try? fh.write(contentsOf: Data(idat)) }
 
         var buf = [Int: [UInt8]]()
-        var flushed = 0, failures = 0
+        var failures = 0
         var writtenBytes = 0.0
         var lastT = Date(), speedAvg = 0.0
         var writeErr: String?
-        var waveStart = 0
+        var waveStart = flushed
 
         while waveStart < total && failures <= 3 {
             let waveEnd = min(waveStart + 24, total)
@@ -359,22 +387,28 @@ enum HLS {
                 }
             }
             waveStart = waveEnd
+            if let sc = sidecar {          // 每波结束落一次断点档(进程被杀也能续)
+                try? JSONSerialization.data(withJSONObject: ["flushed": flushed, "total": total]).write(to: sc)
+            }
             if failures > 3 { break }
         }
         try? fh.close()
         if flushed < total {
-            try? FileManager.default.removeItem(at: outFile)
+            if sidecar == nil { try? FileManager.default.removeItem(at: outFile) }   // resume 模式留档待续传
             throw GError.failed("分片失败过多(\(flushed)/\(total))，稍后重试")
         }
         if let e = writeErr {
             try? FileManager.default.removeItem(at: outFile)
+            try? sidecar.map { FileManager.default.removeItem(at: $0) }
             throw GError.failed("写盘失败: \(e)")
         }
         if !SavePaths.write(outFile, rel: destRel) {
             try? FileManager.default.removeItem(at: outFile)
+            try? sidecar.map { FileManager.default.removeItem(at: $0) }
             throw GError.failed("保存到库失败")
         }
-        try? FileManager.default.removeItem(at: outFile)
+        try? FileManager.default.removeItem(at: outFile)      // 普通模式退 tmp；resume 模式退稳定区(成品已在库)
+        try? sidecar.map { FileManager.default.removeItem(at: $0) }
         return destRel
     }
 
