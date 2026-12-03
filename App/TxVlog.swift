@@ -456,18 +456,20 @@ final class TxDetailVM: ObservableObject {
                     try? FileManager.default.removeItem(at: stored)
                     throw GError.failed("成品过小（多半是预览段），没入库，稍后重下")
                 }
-                // .ts/.mov 转正 mp4：passthrough 首败(4/5)即换 HighestQuality（v143 闸门）；
-                // 双败保 .ts 原样——库扫 .ts 后缀，照样能播
+                // 转正 mp4：v203 起先自己封（AVFoundation 不吃裸 .ts，两档 preset 一律 st=4 的老账），
+                // 自搓失败才回退 Apple 转换器（passthrough 首败换 HighestQuality，v143 码表）；两路都败保 .ts
                 var saved = rel
                 let mp4Rel = ((rel as NSString).deletingPathExtension ?? rel) + ".mp4"
-                if await TxExport.toMp4(from: stored, destRel: mp4Rel) {
+                var turned = await TxMp4.convert(src: stored, destRel: mp4Rel)
+                if !turned { turned = await TxExport.toMp4(from: stored, destRel: mp4Rel) }
+                if turned {
                     try? FileManager.default.removeItem(at: stored)
                     saved = mp4Rel
                 }
                 DownloadStore.set("tx|" + d.id, saved)
                 txWriteMeta(d)
                 app.refresh(); app.refreshPrivateSeries()
-                let tail = saved.hasSuffix(".mp4") ? "" : "（mp4 转正未成，已存 .ts 直片照样能播）"
+                let tail = saved.hasSuffix(".mp4") ? "" : "（mp4 封装未成，先存原始 .ts 档，再点一次可续）"
                 self.status = "已保存到 私密·糖心 ✓" + tail
                 HGTrail.note("tx dl ok " + saved)
                 BoxIsland.finish(ok: true, note: "糖心 · " + String((d.name ?? "").prefix(28)))
