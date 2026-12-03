@@ -352,8 +352,8 @@ enum TxMp4 {
         return (max(w, 2), max(h, 2))
     }
 
-    // 去防竞争(00 00 03)后的位读
-    private static final class Rbsp {
+    // 去防竞争(00 00 03)后的位读（嵌套类不能标 static，Swift 铁律）
+    private final class Rbsp {
         private let bits: [UInt8]
         private var p = 0
         init(_ data: [UInt8]) {
