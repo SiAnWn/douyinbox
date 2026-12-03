@@ -215,8 +215,8 @@ enum TxCfg {
 enum TxNet {
     static let session: URLSession = {
         let cfg = URLSessionConfiguration.default
-        cfg.timeoutIntervalForRequest = 15
-        cfg.timeoutIntervalForResource = 60
+        cfg.timeoutIntervalForRequest = 25    // 冷 CloudFront 首打真机实测 15~20s，15 秒闸会掐死活线（v198）
+        cfg.timeoutIntervalForResource = 90
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         cfg.httpAdditionalHeaders = ["User-Agent": TxCfg.ua, "Accept-Encoding": "identity"]
         return URLSession(configuration: cfg, delegate: nil, delegateQueue: nil)
@@ -247,7 +247,7 @@ final class AvboxBox {
         let pools = TxCfg.pools
         guard !pools.isEmpty else { throw GError.failed("盒子后端池子空了") }
         var lastErr: Error? = GError.failed("盒子后端无响应")
-        for _ in 0..<2 {
+        for _ in 0..<3 {                    // 三池轮换再判死（v198；池指针跨调用轮转）
             let pool = pools[poolIdx % pools.count]
             poolIdx += 1
             do {
@@ -262,9 +262,13 @@ final class AvboxBox {
             } catch {
                 lastErr = error
                 HGTrail.note("tx splash fail pool=" + pool + " err=" + error.localizedDescription)
+                if (error as? URLError)?.code == .cancelled { break }   // 被掐 = 退后台/离页，转池无益（v198）
             }
         }
-        throw GError.failed("盒子后端取票失败（海外线路或后端 downtime）：查一下代理再试——\(lastErr?.localizedDescription ?? "")")
+        if (lastErr as? URLError)?.code == .cancelled {
+            throw GError.failed("取票请求被掐断（退后台或离开页面会掐在途请求）——回来再试")
+        }
+        throw GError.failed("盒子后端取票失败（三池全灭）。真凶多半是你的代理节点不伺候 6868 端口——**把 Clash 关掉进糖心取一次票，取到后代理开回来**（票缓存 24 小时）：\(lastErr?.localizedDescription ?? "")")
     }
 
     func token(_ name: String) async throws -> String {
@@ -285,6 +289,8 @@ final class AvboxBox {
         var req = URLRequest(url: URL(string: "http://" + pool + ":6868/" + path)!)
         req.setValue(ts, forHTTPHeaderField: "time")
         req.setValue(sign, forHTTPHeaderField: "uuid")
+        req.setValue("Dart/3.12 (dart:io)", forHTTPHeaderField: "User-Agent")  // 盒子后端= Dart 系，PC 金标准同款 UA（v198）
+        req.timeoutInterval = 12                  // 单池 12 秒封顶：节点掐 6868 怪端口时别烧满会话闸（v198）
         if !token.isEmpty { req.setValue(token, forHTTPHeaderField: "token") }
         let (data, resp) = try await TxNet.session.data(for: req)
         guard let h = resp as? HTTPURLResponse else { throw GError.failed("后端没回状态码") }
@@ -302,7 +308,7 @@ final class AvboxBox {
             throw GError.failed("后端 HTTP \(h.statusCode)：\(String(text.prefix(80)))")
         }
         guard let obj = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] else {
-            throw GError.failed("后端回的不是 json：\(String(text.prefix(60)))")
+            throw GError.failed("后端回的不是 json（多半是节点不伺候 6868 端口、半路塞了张网页）：\(String(text.prefix(60)))")
         }
         if let code = obj["code"] as? Int, code != 200 {
             throw GError.failed("后端 code=\(code)：\(obj["msg"] as? String ?? "")")
@@ -440,6 +446,10 @@ final class AvboxTxVlog {
             catch {
                 lastErr = error
                 HGTrail.note("tx call fail " + path + " try=" + String(attempt) + " " + error.localizedDescription)
+                if (error as? URLError)?.code == .cancelled {    // 离页/退后台掐在途：重试三连全白烧（v198 遗嘱案）
+                    HGTrail.note("tx call cut " + path)
+                    break
+                }
                 if attempt == 0 {                                 // 首败：域名可能凉了，重择一次
                     invalidateBase()
                     b = (try? await base(force: true)) ?? b
@@ -447,6 +457,9 @@ final class AvboxTxVlog {
                     try? await Task.sleep(nanoseconds: UInt64(1200 + 800 * attempt) * 1_000_000)  // 退避
                 }
             }
+        }
+        if (lastErr as? URLError)?.code == .cancelled {
+            throw GError.failed("请求被掐断（退后台或离开页面会掐在途请求）——回来下拉即重试")
         }
         throw GError.failed("糖心这次没谈拢：" + (lastErr?.localizedDescription ?? "线路抖动") + "，稍后再试")
     }

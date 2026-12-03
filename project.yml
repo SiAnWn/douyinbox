@@ -13,8 +13,8 @@ settings:
     SWIFT_VERSION: "5.9"
     # ⚠️ 此文件只用 write/edit 工具改（PS 管道替换必坏中文）
     # ⚠️ 升版本要三处同步：此处 MARKETING/CURRENT + DouyinBox.info.properties 两行（plist 不做变量替换，主页版本读它）
-    MARKETING_VERSION: "1.10.197"
-    CURRENT_PROJECT_VERSION: "438"
+    MARKETING_VERSION: "1.10.198"
+    CURRENT_PROJECT_VERSION: "439"
     TARGETED_DEVICE_FAMILY: "1"
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 targets:
@@ -40,8 +40,8 @@ targets:
       path: Generated/ShareInfo.plist
       properties:
         CFBundleDisplayName: 勾栏
-        CFBundleShortVersionString: "1.10.197"
-        CFBundleVersion: "438"
+        CFBundleShortVersionString: "1.10.198"
+        CFBundleVersion: "439"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: ShareRootViewController
@@ -70,8 +70,8 @@ targets:
       path: Generated/IslandInfo.plist
       properties:
         CFBundleDisplayName: 勾栏灵动岛
-        CFBundleShortVersionString: "1.10.197"
-        CFBundleVersion: "438"
+        CFBundleShortVersionString: "1.10.198"
+        CFBundleVersion: "439"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   DouyinBox:
@@ -90,8 +90,8 @@ targets:
       properties:
         CFBundleDisplayName: 勾栏
         CFBundleDevelopmentRegion: zh_CN
-        CFBundleShortVersionString: "1.10.197"
-        CFBundleVersion: "438"
+        CFBundleShortVersionString: "1.10.198"
+        CFBundleVersion: "439"
         CFBundleURLTypes:
           - CFBundleURLName: com.sian.douyinbox
             CFBundleURLSchemes:

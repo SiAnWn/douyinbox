@@ -66,6 +66,7 @@ final class TxVM: ObservableObject {
     @Published var blocks: [TxBlock] = []
     @Published var loading = false
     @Published var note = ""
+    @Published var status = ""              // 转圈期间的进度话术（v198：慢线 15~25s 别让人盲等）
 
     // 搜索独立轨（不与板块池互踩）
     @Published var smode = false
@@ -87,9 +88,11 @@ final class TxVM: ObservableObject {
     private func loadAsync() async {
         guard !loading, TxPrefs.on else { return }
         loading = true
-        defer { loading = false }
+        defer { loading = false; status = "" }
         do {
+            status = "板块握手第 1 发（慢线要 15~25 秒，别退页面）…"
             var all = try await AvboxTxVlog.shared.navBlock(page: 1)
+            status = "板块第 2 包…"
             if let p2 = try? await AvboxTxVlog.shared.navBlock(page: 2) { all += p2 }
             var seen = Set<String>()
             var out: [TxBlock] = []
@@ -241,13 +244,17 @@ struct TxCard: View {
 }
 
 // MARK: - 主页（印→工具 推入；本页发起跳转，故自带 navigationDestination，v37 铁律）
+// 真机案（v197 遗嘱二连）：封面异步到位打断 NavigationLink 推屏动画 = 点卡"没反应"其实 path 里压了页
+// （v1.10.34 闪屏案同病）→ 本页自带 NavigationStack(path:)+卡片 Button 程序化 append，三合一铁律。
 struct TxVlogView: View {
     @EnvironmentObject var app: AppState
     @StateObject private var vm = TxVM()
     @State private var query = ""
+    @State private var path: [TxRoute] = []     // 自带小栈：Settings 栈里再开一层，跳转自治（v198）
     @AppStorage("txOn") private var txOn = true
 
     var body: some View {
+        NavigationStack(path: $path) {
         Group {
             if !txOn {
                 VStack(spacing: 14) {
@@ -276,13 +283,20 @@ struct TxVlogView: View {
         }
         .onAppear { if txOn { vm.loadIfNeeded() } }
         .onChange(of: txOn) { on in if on { vm.loadIfNeeded() } }
+        }
     }
 
     private var railsPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if vm.loading && vm.blocks.isEmpty {
-                    HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 50)
+                    VStack(spacing: 10) {
+                        ProgressView()
+                        if !vm.status.isEmpty {
+                            Text(vm.status).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 50)
                 }
                 if !vm.note.isEmpty {
                     Text(vm.note).font(.caption).foregroundStyle(.orange)
@@ -298,7 +312,7 @@ struct TxVlogView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 10) {
                                 ForEach(b.items ?? []) { it in
-                                    NavigationLink(value: TxRoute.item(it.id)) { TxCard(item: it) }
+                                    Button { path.append(.item(it.id)) } label: { TxCard(item: it) }
                                         .buttonStyle(.plain)
                                 }
                             }
@@ -328,7 +342,7 @@ struct TxVlogView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 12) {
                     ForEach(vm.sres) { it in
-                        NavigationLink(value: TxRoute.item(it.id)) { TxCard(item: it) }
+                        Button { path.append(.item(it.id)) } label: { TxCard(item: it) }
                             .buttonStyle(.plain)
                     }
                     if vm.sbusy { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8) }
@@ -362,7 +376,7 @@ final class TxDetailVM: ObservableObject {
     func fetch() {
         guard !loading, detail == nil else { return }
         loading = true
-        status = "载入中…"
+        status = "取票 + 取详情（慢线可能要 30 秒，耐心等）…"
         Task { @MainActor in
             defer { self.loading = false }
             do {
