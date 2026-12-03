@@ -25,7 +25,7 @@ enum TxMp4 {
     static func convert(src: URL, destRel: String) async -> Bool {
         let dest = SavePaths.docs.appendingPathComponent(destRel)
         let r = await Task.detached(priority: .userInitiated) { () -> Bool in
-            mux(src, dest)
+            TxMp4.mux(src, dest)
         }.value
         if r {
             let sz = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? Int) ?? 0
@@ -185,9 +185,9 @@ enum TxMp4 {
         try? outH.write(contentsOf: abuf)
         let audOff = mdatData + vtotal
         let mdatSize = 8 + vtotal + abuf.count
-        try? outH.seek(toOffset: Int64(mdatOff))
+        try? outH.seek(toOffset: UInt64(mdatOff))
         try? outH.write(contentsOf: Data(mk32(mdatSize)))
-        try? outH.seek(toOffset: Int64(mdatData + vtotal + abuf.count))
+        try? outH.seek(toOffset: UInt64(mdatData + vtotal + abuf.count))
 
         // ---- avcC / stsd ----
         var avcC = [UInt8]()
@@ -225,7 +225,7 @@ enum TxMp4 {
         esdsP += [0x03, 0x80, 0x80, 0x80, 0x22]
         esdsP += mk16(2) + [0x00]
         esdsP += [0x04, 0x80, 0x80, 0x80, 0x14]
-        esdsP += [0x40, 0x15] + [0x00, 0x00, 0x00] + mk32(avgBr * 2) + mk32(avgBr)
+        esdsP += ([0x40, 0x15] as [UInt8]) + ([0x00, 0x00, 0x00] as [UInt8]) + mk32(avgBr * 2) + mk32(avgBr)
         esdsP += [0x05, 0x80, 0x80, 0x80, 0x02, 0x11, 0x90]
         esdsP += [0x06, 0x80, 0x80, 0x80, 0x01, 0x02]
         let mp4a = box("mp4a", [UInt8](repeating: 0, count: 6) + mk16(1) + [UInt8](repeating: 0, count: 4) +
