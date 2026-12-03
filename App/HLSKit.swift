@@ -352,47 +352,61 @@ enum HLS {
         var lastT = Date(), speedAvg = 0.0
         var writeErr: String?
         var waveStart = flushed
+        var failLogged = 0
+
+        func fetchSeg(_ idx: Int) async -> (Int, [UInt8], String?) {
+            do {
+                let d = try await BatchTransfer.shared.download(
+                    segs[idx], referer: tokLocal.referer, cookie: tokLocal.cookie, extra: tokLocal.headers)
+                defer { try? FileManager.default.removeItem(at: d) }
+                var bytes = [UInt8](try Data(contentsOf: d))
+                if let ks = segKeyStrs[idx], let kk = keyDictLocal[ks] {
+                    let iv = segIVList[idx] ?? HLS.ivFromSeq(seq0 + idx)
+                    bytes = AES.cbcDecrypt(bytes, key: kk, iv: iv)
+                }
+                bytes = TSRestuff.fix(bytes)          // 非标 TS 自动整形(ovod 类)
+                return (idx, bytes, nil)
+            } catch let e as URLError where e.code == .cancelled {
+                return (idx, [], "cancel")            // 波内互撤不算阵亡（cancelAll 洪水）
+            } catch {
+                return (idx, [], error.localizedDescription)
+            }
+        }
+        func noteFail(_ idx: Int, _ err: String) {
+            guard failLogged < 6 else { return }      // 遗嘱限流：头 6 阵亡留名，后头只计数
+            failLogged += 1
+            let u = segs[idx]
+            HGTrail.note("tx hls seg fail idx=\(idx) \(u.host ?? "")\(u.path.prefix(36)) err=\(err.prefix(90))")
+        }
+        func drainFlush() {
+            while flushed < total, buf[flushed] != nil {
+                let b = buf.removeValue(forKey: flushed)!
+                if writeErr == nil {
+                    do { try fh.write(contentsOf: Data(b)) } catch { writeErr = error.localizedDescription }
+                }
+                writtenBytes += Double(b.count)
+                flushed += 1
+            }
+            let nowT = Date()
+            let dt = nowT.timeIntervalSince(lastT)
+            if dt > 0.3 {
+                let inst = writtenBytes / dt
+                speedAvg = speedAvg == 0 ? inst : speedAvg * 0.7 + inst * 0.3
+                lastT = nowT
+            }
+            progress(Double(flushed) / Double(max(total, 1)), speedAvg)
+        }
 
         while waveStart < total && failures <= 3 {
             let waveEnd = min(waveStart + 24, total)
             await withTaskGroup(of: (Int, [UInt8], String?).self) { group in
                 for idx in waveStart ..< waveEnd {
-                    group.addTask {
-                        do {
-                            let d = try await BatchTransfer.shared.download(
-                                segs[idx], referer: tokLocal.referer, cookie: tokLocal.cookie, extra: tokLocal.headers)
-                            defer { try? FileManager.default.removeItem(at: d) }
-                            var bytes = [UInt8](try Data(contentsOf: d))
-                            if let ks = segKeyStrs[idx], let kk = keyDictLocal[ks] {
-                                let iv = segIVList[idx] ?? HLS.ivFromSeq(seq0 + idx)
-                                bytes = AES.cbcDecrypt(bytes, key: kk, iv: iv)
-                            }
-                            bytes = TSRestuff.fix(bytes)          // 非标 TS 自动整形(ovod 类)
-                            return (idx, bytes, nil)
-                        } catch {
-                            return (idx, [], error.localizedDescription)
-                        }
-                    }
+                    group.addTask { await fetchSeg(idx) }
                 }
                 for await (idx, bytes, errStr) in group {
-                    if errStr != nil { failures += 1 } else { buf[idx] = bytes }
-                    while flushed < idx + 1 && buf[flushed] != nil {
-                        let b = buf[flushed]!
-                        buf.removeValue(forKey: flushed)
-                        if writeErr == nil {
-                            do { try fh.write(contentsOf: Data(b)) } catch { writeErr = error.localizedDescription }
-                        }
-                        writtenBytes += Double(b.count)
-                        flushed += 1
-                    }
-                    let nowT = Date()
-                    let dt = nowT.timeIntervalSince(lastT)
-                    if dt > 0.3 {
-                        let inst = writtenBytes / dt
-                        speedAvg = speedAvg == 0 ? inst : speedAvg * 0.7 + inst * 0.3
-                        lastT = nowT
-                    }
-                    progress(Double(flushed) / Double(max(total, 1)), speedAvg)
+                    if errStr == nil { buf[idx] = bytes }
+                    else if errStr != "cancel" { failures += 1; noteFail(idx, errStr!) }
+                    drainFlush()
                     if failures > 3 { group.cancelAll(); break }
                 }
             }
@@ -401,6 +415,33 @@ enum HLS {
                 try? JSONSerialization.data(withJSONObject: ["flushed": flushed, "total": total]).write(to: sc)
             }
             if failures > 3 { break }
+        }
+
+        // —— 收工补漏(v1.10.201 糖心尾段偶发断连案)：波死 ≠ 全死，退避降并两轮补洞 ——
+        // 旧案：一波 24 并发里死 4 片就整单判死且永不回头（糖心 137 片尾波连死两轮 130→132 卡死）。
+        if flushed < total {
+            for round in 0..<2 {
+                try? await Task.sleep(nanoseconds: round == 0 ? 3_000_000_000 : 8_000_000_000)
+                drainFlush()                            // 先收波里攒着的孤儿缓冲
+                let missing = Array((flushed ..< total).filter { buf[$0] == nil })
+                for chunkStart in stride(from: 0, to: missing.count, by: 6) {
+                    let chunk = Array(missing[chunkStart ..< min(chunkStart + 6, missing.count)])
+                    await withTaskGroup(of: (Int, [UInt8], String?).self) { g in
+                        for idx in chunk { g.addTask { await fetchSeg(idx) } }
+                        for await (idx, bytes, errStr) in g {
+                            if errStr == nil { buf[idx] = bytes } else if errStr != "cancel" { noteFail(idx, errStr!) }
+                            drainFlush()
+                        }
+                    }
+                    if flushed >= total { break }
+                    try? await Task.sleep(nanoseconds: 500_000_000)   // 补漏并发压低+片间歇，给 CDN 喘息
+                }
+                drainFlush()
+                if let sc = sidecar {
+                    try? JSONSerialization.data(withJSONObject: ["flushed": flushed, "total": total]).write(to: sc)
+                }
+                if flushed >= total { break }
+            }
         }
         try? fh.close()
         if flushed < total {

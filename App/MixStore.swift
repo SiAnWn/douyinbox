@@ -126,13 +126,16 @@ enum MixManifest {
 // MARK: - 后台下载会话：切去别的 app / 锁屏后 iOS 原生继续传输
 final class BatchTransfer: NSObject, URLSessionDownloadDelegate {
     static let shared = BatchTransfer()
-    private struct Pending { let cont: CheckedContinuation<URL, Error>; var dest: URL? }
+    private struct Pending { let cont: CheckedContinuation<URL, Error>; var dest: URL?; var status = 0 }
     private var table: [Int: Pending] = [:]
     private let lock = NSLock()   // 主线程登记 vs 后台回调线程，双向访问需加锁
 
     private func reg(_ id: Int, _ p: Pending) { lock.lock(); table[id] = p; lock.unlock() }
     private func setDest(_ id: Int, _ d: URL) {
         lock.lock(); if var p = table[id] { p.dest = d; table[id] = p }; lock.unlock()
+    }
+    private func setStatus(_ id: Int, _ s: Int) {
+        lock.lock(); if var p = table[id] { p.status = s; table[id] = p }; lock.unlock()
     }
     private func take(_ id: Int) -> Pending? { lock.lock(); defer { lock.unlock() }; return table.removeValue(forKey: id) }
 
@@ -156,6 +159,11 @@ final class BatchTransfer: NSObject, URLSessionDownloadDelegate {
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        // v1.10.201 状态码闸：4xx/5xx 的错误页 Body 别冒充成品（糖心分片案：假分片混进 TS 流最阴）
+        if let hr = downloadTask.response as? HTTPURLResponse, !(200 ..< 300 ~= hr.statusCode) {
+            setStatus(downloadTask.taskIdentifier, hr.statusCode)
+            return
+        }
         let dest = FileManager.default.temporaryDirectory
             .appendingPathComponent("bg_\(downloadTask.taskIdentifier).mp4")
         try? FileManager.default.removeItem(at: dest)
@@ -168,6 +176,7 @@ final class BatchTransfer: NSObject, URLSessionDownloadDelegate {
         let id = task.taskIdentifier
         guard let p = take(id) else { return }
         if let e = error { p.cont.resume(throwing: e) }
+        else if p.status != 0 { p.cont.resume(throwing: GError.failed("HTTP \(p.status)")) }
         else if let d = p.dest { p.cont.resume(returning: d) }
         else { p.cont.resume(throwing: GError.failed("传输结束但文件丢失")) }
     }
