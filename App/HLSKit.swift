@@ -366,7 +366,7 @@ enum HLS {
                     bytes = AES.cbcDecrypt(bytes, key: kk, iv: iv)
                 }
                 if restuff { bytes = TSRestuff.fix(bytes) }   // 非标 TS 自动整形(ovod 类)
-                // 糖心=标准 TS(PAT@0/PMT@0x1000/PCR 齐)，整形会把 PID 挪走毁容器 → restuff:false 直通
+                // 标准 TS(PAT@0/PMT@0x1000/PCR 齐)经不起整形：restuff 会把 PID 挪走毁容器 → 这类源 restuff:false 直通（糖心曾用，已剔除）
                 return (idx, bytes, nil)
             } catch let e as URLError where e.code == .cancelled {
                 return (idx, [], "cancel")            // 波内互撤不算阵亡（cancelAll 洪水）

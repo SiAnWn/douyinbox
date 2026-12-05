@@ -7,7 +7,7 @@ import AVFoundation
 // 站点规则/直链粘贴(已知标准流) → 自写管线先跑；失败再退原生。
 enum HLSSmart {
     // baseName 不含扩展名；返回实际保存的相对路径
-    // resumeStem：透传给自写管线的断点续传档(糖心用)；Apple 原生腿无续传概念(它是兜底腿)
+    // resumeStem：透传给自写管线的断点续传档（糖心曾用，糖心已剔除；通用能力留着）；Apple 原生腿无续传概念(它是兜底腿)
     static func download(baseName: String, m3u8Str: String, tok: HLSToken, preferApple: Bool,
                          resumeStem: URL? = nil, restuff: Bool = true,
                          progress: @escaping @Sendable (Double, Double) -> Void) async throws -> String {
