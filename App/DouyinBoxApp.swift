@@ -204,6 +204,10 @@ final class AppState: ObservableObject {
         if favorites.contains(Ledger.normID(v.id)) { favorites.remove(Ledger.normID(v.id)); saveFav() }   // v186 去门牌
         if current?.id == v.id { current = nil }
         videos.removeAll { $0.id == v.id }
+        if let di = order.firstIndex(of: v.id) {   // v1.10.205: 随机序列同步摘除并回拨 idx, 否则 advance() 命中 nil 映 tab 中途变空页
+            order.remove(at: di)
+            if di <= idx { idx = max(0, idx - 1) }
+        }
         albums.removeAll { $0.id == v.url.deletingLastPathComponent().path }
         refreshSeriesSoon()
     }

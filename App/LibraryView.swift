@@ -40,7 +40,8 @@ struct LibraryView: View {
         default: list = app.videos.filter { !$0.isAudio }
         }
         if !filterTags.isEmpty {
-            list = list.filter { v in TagStore.tags(v.id).contains { filterTags.contains($0) } }
+            let tm = TagStore.tagsMap()   // v1.10.205: 一次取全表筛, 免得每视频跑一遍 dict()(O(N×V) 主线程冻结)
+            list = list.filter { v in tm[Ledger.normID(v.id)]?.contains { filterTags.contains($0) } ?? false }
         }
         if !search.isEmpty { list = list.filter { $0.title.localizedCaseInsensitiveContains(search) } }
         switch sort {

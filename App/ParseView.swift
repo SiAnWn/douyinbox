@@ -685,7 +685,7 @@ struct ParseView: View {
             // 岛统一收尾（end 高优通道，覆盖手动/自动/红果/直链全部路径）
             let fin = status
             BoxIsland.finish(ok: fin.hasPrefix("已保存"), note: fin)
-            usleep(800_000)   // 让 end 请求在续命音频断开前落地
+            // v1.10.205: 删 usleep(800ms)——finish 的 Task 继承 @MainActor, 睡眠期间根本跑不了(纯白冻主线程); end 自已有 2s 后台窗
         }
         if opt.url.scheme == "hg" {
             showProgress = true; progress = 0; speedText = ""

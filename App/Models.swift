@@ -327,22 +327,28 @@ enum TagStore {
         return t
     }
 
-    static func tags(_ id: String) -> [String] { dict()[id] ?? [] }
+    // v1.10.205: 查询键统一归一——dict() 存的是归一化相对键, 调用方传的是绝对路径(VideoItem.id), 旧版恒空(标签不显/筛选恒空/取消勾选复活)
+    static func tags(_ id: String) -> [String] { dict()[Ledger.normID(id)] ?? [] }
+
+    // 一次取全表(库页批量筛选用, 免得每视频跑一遍 dict())
+    static func tagsMap() -> [String: [String]] { dict() }
 
     static func toggle(_ id: String, _ tag: String) {
-        var d = dict(); var t = d[id] ?? []
+        let nid = Ledger.normID(id)   // v1.10.205: 写入侧也归一, 否则绝对路径键下轮被 dict() 合并, 取消勾选旧标签复活
+        var d = dict(); var t = d[nid] ?? []
         if let i = t.firstIndex(of: tag) { t.remove(at: i) } else {
             t.append(tag)
             var r = registry(); r.insert(tag); setRegistry(r)
         }
-        if t.isEmpty { d.removeValue(forKey: id) } else { d[id] = t }
+        if t.isEmpty { d.removeValue(forKey: nid) } else { d[nid] = t }
         save(d)
     }
 
     static func move(old: String, new: String) {
-        guard old != new else { return }
+        let o = Ledger.normID(old), n = Ledger.normID(new)   // v1.10.205: 两侧归一(改名后标签不再孤儿化)
+        guard o != n else { return }
         var d = dict()
-        if let t = d[old] { d.removeValue(forKey: old); d[new] = t; save(d) }
+        if let t = d[o] { d.removeValue(forKey: o); d[n] = t; save(d) }
     }
 
     // 全库用过的标签名（含自建）
@@ -354,9 +360,10 @@ enum TagStore {
 
     // 一次性覆盖设置某文件的全部标签
     static func setTags(_ id: String, _ tags: [String]) {
+        let nid = Ledger.normID(id)   // v1.10.205: 归一
         var d = dict()
         let t = Array(Set(tags)).sorted()
-        if t.isEmpty { d.removeValue(forKey: id) } else { d[id] = t }
+        if t.isEmpty { d.removeValue(forKey: nid) } else { d[nid] = t }
         save(d)
         var r = registry(); r.formUnion(t); setRegistry(r)
     }
@@ -366,9 +373,10 @@ enum TagStore {
         guard !ids.isEmpty, !tag.isEmpty else { return }
         var d = dict()
         for id in ids {
-            var t = d[id] ?? []
+            let nid = Ledger.normID(id)   // v1.10.205: 归一
+            var t = d[nid] ?? []
             if !t.contains(tag) { t.append(tag) }
-            d[id] = t
+            d[nid] = t
         }
         save(d)
         var r = registry(); r.insert(tag); setRegistry(r)
@@ -376,8 +384,9 @@ enum TagStore {
 
     // v1.10.180 每个标签实际挂载的视频数(库页筛选胶囊带数)
     static func counts(ids: Set<String>) -> [String: Int] {
+        let nids = Set(ids.map { Ledger.normID($0) })   // v1.10.205: 调用方传绝对路径, 归一后再比对(旧版计数恒 0)
         var c: [String: Int] = [:]
-        for (id, ts) in dict() where ids.contains(id) {
+        for (id, ts) in dict() where nids.contains(id) {
             for t in ts { c[t, default: 0] += 1 }
         }
         for t in registry() where c[t] == nil { c[t] = 0 }
@@ -386,8 +395,9 @@ enum TagStore {
 
     // 库页顶部筛选：登记过的 + 实际在用的，全部可见
     static func chips(ids: Set<String>) -> [String] {
+        let nids = Set(ids.map { Ledger.normID($0) })   // v1.10.205: 归一
         var set = registry()
-        for (id, ts) in dict() where ids.contains(id) { set.formUnion(ts) }
+        for (id, ts) in dict() where nids.contains(id) { set.formUnion(ts) }
         return Array(set).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 }

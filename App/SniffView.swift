@@ -327,9 +327,9 @@ struct SniffView: View {
         guard let u = URL(string: s.id) else { return }
         let rawTitle = vm.pageTitle.isEmpty ? u.deletingPathExtension().lastPathComponent : vm.pageTitle
         let title = Naming.sanitize(String(rawTitle.prefix(48)))
-        let stamp = Int(Date().timeIntervalSince1970)
+        let rid = String(UUID().uuidString.prefix(6))   // v1.10.205: 秒级时间戳同秒并发撞名互踩, 改随机后缀
         let ext = s.kind == "m3u8" ? "ts" : "mp4"
-        let destRel = "抖音视频/\(title)_\(stamp).\(ext)"   // v189 嗅探补漏归单集架
+        let destRel = "抖音视频/\(title)_\(rid).\(ext)"   // v189 嗅探补漏归单集架
         vm.update(s.id) { $0.frac = 0; $0.note = "开始…" }
         vm.log("下载启动 [\(s.kind)]\(s.tag.isEmpty ? "" : " \(s.tag)") …\(s.id.suffix(20))")
         Task { @MainActor in
@@ -338,7 +338,7 @@ struct SniffView: View {
                     let cookie = await sniffCookies(host: u.host ?? "")
                     let refer = vm.pageURL.isEmpty ? s.id : vm.pageURL
                     let tok = HLSToken(referer: refer, cookie: cookie, headers: [:])
-                    let saved = try await HLSSmart.download(baseName: "\(title)_\(stamp)",
+                    let saved = try await HLSSmart.download(baseName: "\(title)_\(rid)",
                         m3u8Str: s.id, tok: tok, preferApple: false) { frac, sps in
                             Task { @MainActor in
                                 self.vm.update(s.id) { cur in

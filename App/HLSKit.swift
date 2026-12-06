@@ -341,7 +341,7 @@ enum HLS {
             HGTrail.note("tx hls resume start flushed=" + String(flushed) + "/" + String(total))
         } else {
             outFile = FileManager.default.temporaryDirectory
-                .appendingPathComponent("hls_\(Int(Date().timeIntervalSince1970)).ts")
+                .appendingPathComponent("hls-\(UUID().uuidString).ts")   // v1.10.205: 秒级名同秒并发被截断互踩(createFile 截断对方在写文件), 成品静默损坏
             FileManager.default.createFile(atPath: outFile.path, contents: Data())
         }
         guard let fh = FileHandle(forWritingAtPath: outFile.path) else { throw GError.failed("打不开输出文件") }

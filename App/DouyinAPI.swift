@@ -321,7 +321,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate {
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        let dest = FileManager.default.temporaryDirectory.appendingPathComponent("dy_\(Int(Date().timeIntervalSince1970)).mp4")
+        let dest = FileManager.default.temporaryDirectory.appendingPathComponent("dy_\(UUID().uuidString).mp4")   // v1.10.205: 秒级名同秒并发被互删互踩(先 removeItem 同名), 静默存错内容
         try? FileManager.default.removeItem(at: dest)
         if (try? FileManager.default.moveItem(at: location, to: dest)) != nil { cont?.resume(returning: dest) }
         else { cont?.resume(throwing: GError.failed("保存临时文件失败")) }

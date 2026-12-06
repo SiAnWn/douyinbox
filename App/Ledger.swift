@@ -8,7 +8,7 @@ import Foundation
 // ② 开机自动复活: 旧绝对路径账归一化并表去重压缩(用户资产原样回魂, 账本顺带减肥)
 // ③ 每次记账同步落盘(不等防抖班车) + UserDefaults 影子双领地 + 设置页体检行
 enum Ledger {
-    private static let lock = NSLock()
+    private static let lock = NSRecursiveLock()   // v1.10.205: 必须可重入——get/put/decoded 持锁调 ensureLoaded, migrated/shadowHit 时 writeNowThreadSafe 同线程二次 lock, 旧 NSLock 当场死锁(开机僵死)
     private static var mem: [String: Data]?
     private static var decodedCache: [String: Any] = [:]
     private static var flushGen = 0

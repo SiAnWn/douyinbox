@@ -30,8 +30,7 @@ enum BoxIsland {
         var act = current()
         if act == nil {                       // 岛被收回了？先复活再写，保证按钮永远有反馈
             ensureStandby()
-            Thread.sleep(forTimeInterval: 0.35)
-            act = current()
+            act = current()   // v1.10.205: 删 0.35s 主线程睡眠——岛关着/未授权时每次 update 白冻; 万一丢一拍, stamp 机制下一拍补上
         }
         guard let act else { return }
         var s = act.contentState

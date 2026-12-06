@@ -332,6 +332,7 @@ final class BatchRunner: ObservableObject {
                                 } else {
                                     await self?.markJunk(ep)   // 内嵌路也是卡片 = 真碎料, 记账待补
                                 }
+                                await slots.release()   // v1.10.205: 碎料拒收路别漏槽——下面 continue 跳过循环尾的 release, 漏满 3 次整批死锁
                                 continue
                             }
                             let ok = SavePaths.write(file, rel: rel)
