@@ -23,7 +23,10 @@ final class TuoleiJobs: ObservableObject {
     func add(_ name: String, total: Int) -> UUID {
         let j = TJob(name: name, total: total)
         list.insert(j, at: 0)
-        if list.count > 12 { list.removeLast(list.count - 12) }
+        // v1.10.206 必修④: 只驱逐 finished 且从最旧下手——旧版不分在跑驱逐最旧, runningCount 失明, keepAlive 被提前掐
+        while list.count > 12, let idx = list.lastIndex(where: { $0.finished }) {
+            list.remove(at: idx)
+        }
         return j.id
     }
     func progress(_ id: UUID, _ done: Int, _ failed: Int) {
@@ -292,56 +295,68 @@ struct TuoleiSheet: View {
         running = true
         app.keepAlive.start()      // 退出选图页/切后台也不掐下载
         let picked = Array(sel).sorted()
-        let jid = TuoleiJobs.shared.add(String(name.prefix(30)), total: picked.count)
+        // v1.10.206 必修⑤: 空名 → sanitize 成空串 → seriesDir 落回"图集"根目录, 图成永久孤儿(书架只认子目录), 兜底"未命名图集"
+        let album = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未命名图集" : name
+        let jid = TuoleiJobs.shared.add(String(album.prefix(30)), total: picked.count)
         Task { @MainActor in
             defer {
                 TuoleiJobs.shared.finish(jid)
                 if TuoleiJobs.shared.runningCount == 0 { app.keepAlive.stop() }
             }
-            var savedFiles: [(Data, String)] = []
             let ext = { (u: String) -> String in
                 let p = u.split(separator: "?")[0]
                 for e in ["png", "webp", "gif"] where p.hasSuffix(e) { return "." + e }
                 return ".jpg"
             }
+            // v1.10.206 必修②: 相册权限循环前问一次(旧版每图问一次; 未授权时全静默跳过但横幅照报"已存N张")
+            var albumOK = true
+            if dest == 1 {
+                let st = await withCheckedContinuation { (c: CheckedContinuation<PHAuthorizationStatus, Never>) in
+                    PHPhotoLibrary.requestAuthorization(for: .addOnly) { c.resume(returning: $0) }
+                }
+                albumOK = (st == .authorized || st == .limited)
+            }
+            let dir: URL? = dest == 0 ? SavePaths.seriesDir(base: "图集", name: album) : nil   // v189 画廊并入图集柜
+            var savedCount = 0   // v1.10.206 必修③: 只数真落盘成功的(旧版 done=处理数、进度条双计失败、画廊写失败被 try? 吞)
             for (n, i) in picked.enumerated() {
                 let u = hit.urls[i]
-                guard let url = URL(string: u) else { failed += 1; continue }
-                var req = URLRequest(url: url)
-                req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
-                req.setValue(hit.page, forHTTPHeaderField: "Referer")
-                do {
-                    let (data, _) = try await URLSession.shared.data(for: req)
-                    if data.count > 3_000 { savedFiles.append((data, String(format: "%03d", n + 1) + ext(u))) }
-                    else { failed += 1 }
-                } catch { failed += 1 }
-                done = n + 1
-                TuoleiJobs.shared.progress(jid, done, failed)
-            }
-            if dest == 1 {
-                for (d, fn) in savedFiles {
-                    let tmp = NSTemporaryDirectory() + "tl_" + fn
-                    if (try? d.write(to: URL(fileURLWithPath: tmp))) != nil {
-                        PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
-                            if st == .authorized || st == .limited {
-                                PHPhotoLibrary.shared().performChanges {
-                                    PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: URL(fileURLWithPath: tmp))
+                let fn = String(format: "%03d", n + 1) + ext(u)
+                var ok = false
+                if let url = URL(string: u) {
+                    var req = URLRequest(url: url)
+                    req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+                    req.setValue(hit.page, forHTTPHeaderField: "Referer")
+                    do {
+                        let (data, _) = try await URLSession.shared.data(for: req)
+                        if data.count > 3_000 {
+                            // v1.10.206 必修①: 边下边写盘(旧版全批 Data 攒内存, 200 张大图≈400MB jetsam 风险)
+                            if dest == 1 {
+                                let tmp = URL(fileURLWithPath: NSTemporaryDirectory() + "tl_\(UUID().uuidString.prefix(8))_\(fn)")   // 随机前缀: 重跑不再覆盖在飞写入
+                                if (try? data.write(to: tmp)) != nil {
+                                    // v1.10.206 必修②: 双参重载等完成 + 回调删 tmp(旧版 fire-and-forget 无回调、tmp 永不删)
+                                    ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                                        PHPhotoLibrary.shared().performChanges({
+                                            PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: tmp)
+                                        }, completionHandler: { success, _ in
+                                            try? FileManager.default.removeItem(at: tmp)
+                                            c.resume(returning: success)
+                                        })
+                                    }
                                 }
+                            } else if let d = dir {
+                                ok = ((try? data.write(to: d.appendingPathComponent(fn))) != nil)
                             }
                         }
-                        try? await Task.sleep(nanoseconds: 250_000_000)   // 给相册写入一点间隔
-                    }
+                    } catch { }
                 }
-            } else {
-                let dir = SavePaths.seriesDir(base: "图集", name: name)   // v189 画廊并入图集柜
-                for (d, fn) in savedFiles {
-                    try? d.write(to: dir.appendingPathComponent(fn))
-                }
+                if ok { savedCount += 1 } else { failed += 1 }
+                done = savedCount
+                TuoleiJobs.shared.progress(jid, done, failed)
             }
             running = false
-            BoxIsland.banner("勾栏 · 图叻", savedFiles.isEmpty
-                             ? "一张都没存下（可能被防盗链拦了）"
-                             : "「\(String(name.prefix(20)))」已存 \(savedFiles.count) 张" + (failed > 0 ? "，失败 \(failed)" : ""))
+            BoxIsland.banner("勾栏 · 图叻", savedCount == 0
+                             ? "一张都没存下（可能被防盗链拦了）" + (dest == 1 && !albumOK ? "；相册权限没给" : "")
+                             : "「\(String(album.prefix(20)))」已存 \(savedCount) 张" + (failed > 0 ? "，失败 \(failed)" : ""))
             dismiss()
         }
     }
