@@ -86,16 +86,38 @@ final class BrowserModel: NSObject, ObservableObject,
         if let u = URL(string: s) { web.load(URLRequest(url: u)) }
     }
 
-    // JS：长按时把命中的图片 src 递给原生
+    // JS：长按时把命中的图片递给原生（v1.10.207 必修②: 补图叻同款溯源阶梯——懒加载站 data-* / srcset 最大档 / 包裹链接, 旧版只读 currentSrc||src 存的是占位图; blob:/data: 不弹）
     private let longJS = """
     document.addEventListener('contextmenu', e => {
-      let src = null, el = e.target;
-      if (el && el.tagName === 'IMG') src = el.currentSrc || el.src;
+      const pick = im => {
+        if (!im) return null;
+        const d = im.dataset || {};
+        for (const k of ['src','original','lazySrc','actualSrc','actualsrc','origin','big','full','zoom','imgurl','img']) {
+          const v = d[k];
+          if (v && /^https?:\\/\\//.test(v)) return v;
+        }
+        const ss = im.getAttribute('srcset');
+        let best = 0, cand = null;
+        if (ss) for (const p of ss.split(',')) {
+          const t = p.trim().split(/\\s+/);
+          const n = parseInt(t[1]) || 0;
+          if (n > best) { best = n; cand = t[0]; }
+        }
+        if (cand && /^https?:|^\\//.test(cand)) return cand;
+        return im.currentSrc || im.src || null;
+      };
+      let el = e.target, src = null;
+      if (el && el.tagName === 'IMG') src = pick(el);
       if (!src && el && el.closest) {
-        const a = el.closest('a'); const im = a && a.querySelector('img');
-        if (im) src = im.currentSrc || im.src;
+        const a = el.closest('a');
+        const href = (a && a.getAttribute('href')) || '';
+        if (/\\.(jpe?g|png|webp|gif)([?#]|$)/i.test(href)) src = a.href;
+        else if (a) src = pick(a.querySelector('img'));
       }
-      if (src) { try { src = new URL(src, location.href).href; } catch (x) {} window.webkit.messageHandlers.boxlong.postMessage(String(src)); }
+      if (src) {
+        try { src = new URL(src, location.href).href; } catch (x) {}
+        if (/^https?:/i.test(src)) window.webkit.messageHandlers.boxlong.postMessage(String(src));
+      }
     }, true);
     """
 
@@ -107,23 +129,56 @@ final class BrowserModel: NSObject, ObservableObject,
         }
     }
 
-    // 存图：带 referer 抓原图 → 相册
+    // 存图：带 referer 抓原图 → 相册（v1.10.207 必修①: 旧版四连哑火全静默——tmp 永不删/无回调/HTTP 状态与内容不验/零反馈；现全链横幅报信）
     func saveImage(_ src: String) {
-        guard let u = URL(string: src) else { return }
-        var req = URLRequest(url: u)
-        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
-        if let r = web.url?.deletingPathExtension().absoluteString { req.setValue(r, forHTTPHeaderField: "Referer") }
-        URLSession.shared.dataTask(with: req) { data, _, _ in
-            guard let d = data, !d.isEmpty else { return }
-            let tmp = NSTemporaryDirectory() + "bx_" + UUID().uuidString + (src.hasSuffix(".png") ? ".png" : ".jpg")
-            guard (try? d.write(to: URL(fileURLWithPath: tmp))) != nil else { return }
-            PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
-                guard st == .authorized || st == .limited else { return }
-                PHPhotoLibrary.shared().performChanges {
-                    PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: URL(fileURLWithPath: tmp))
+        guard let u = URL(string: src), let sch = u.scheme, sch == "http" || sch == "https" else { return }
+        func grantThenSave() {
+            var req = URLRequest(url: u)
+            req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+            if let r = web.url?.deletingPathExtension().absoluteString { req.setValue(r, forHTTPHeaderField: "Referer") }
+            URLSession.shared.dataTask(with: req) { data, resp, _ in
+                // 2xx + 能解成图双验: 防盗链 200+HTML 错误页不再照存成 .jpg 垃圾
+                guard let d = data, let hr = resp as? HTTPURLResponse, (200 ..< 300 ~= hr.statusCode),
+                      UIImage(data: d) != nil else {
+                    BoxIsland.banner("勾栏 · 存图", "存图失败（可能被防盗链拦了；可试聚图✨或复制直链）")
+                    return
+                }
+                // 扩展名随 URL 真实路径（旧版 hasSuffix 带 query 永不中, PNG 存成 .jpg）
+                let ext: String
+                switch u.pathExtension.lowercased() {
+                case "png": ext = ".png"
+                case "webp": ext = ".webp"
+                case "gif": ext = ".gif"
+                default: ext = ".jpg"
+                }
+                let tmp = URL(fileURLWithPath: NSTemporaryDirectory() + "bx_" + UUID().uuidString + ext)
+                guard (try? d.write(to: tmp)) != nil else {
+                    BoxIsland.banner("勾栏 · 存图", "存图失败（写盘没成）")
+                    return
+                }
+                // 双参重载等完成 + 回调删 tmp（旧版 fire-and-forget, bx_ 文件无限累积）
+                PHPhotoLibrary.shared().performChanges({
+                    PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: tmp)
+                }, completionHandler: { ok, _ in
+                    try? FileManager.default.removeItem(at: tmp)
+                    BoxIsland.banner("勾栏 · 存图", ok ? "已存相册" : "相册写入失败")
+                })
+            }.resume()
+        }
+        // 权限先问一次: 同步查状态, 只在 notDetermined 时弹系统框（旧版每次存图都 request 一遍）
+        switch PHPhotoLibrary.authorizationStatus(for: .addOnly) {
+        case .authorized, .limited:
+            grantThenSave()
+        case .notDetermined:
+            PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
+                DispatchQueue.main.async {
+                    if s == .authorized || s == .limited { grantThenSave() }
+                    else { BoxIsland.banner("勾栏 · 存图", "相册权限没给，去 设置→照片 里开") }
                 }
             }
-        }.resume()
+        default:
+            BoxIsland.banner("勾栏 · 存图", "相册权限没给，去 设置→照片 里开")
+        }
     }
 
     // MARK: delegates（Xcode26 协议 Swift 名 = ObjC 全称，逐一贴齐）
