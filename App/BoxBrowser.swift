@@ -254,15 +254,19 @@ final class BrowserModel: NSObject, ObservableObject,
 
     // 图叻：聚这页的图（结果走 boxtuolei 桥 → tuolei / tuoleiMsg）
     private var tuoleiTimeout: Task<Void, Never>?
-    func collect() {
+    // v1.10.209: multiPage=整段连聚(JS 跟分页链接 fetch 至多 8 页, 全局去重封顶 800, 超时放宽 45s)
+    func collect(multiPage: Bool = false) {
         guard !collecting else { return }
         collecting = true
-        web.evaluateJavaScript(TuoleiJS.collect, completionHandler: nil)
+        web.evaluateJavaScript(TuoleiJS.collect + "(\"" + (multiPage ? "multi" : "single") + "\")", completionHandler: nil)
         tuoleiTimeout?.cancel()
         tuoleiTimeout = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 20_000_000_000)   // v1.10.208: 增量收集最坏 ~13s, 10s 放宽防误报(到达即取消)
+            try? await Task.sleep(nanoseconds: multiPage ? 45_000_000_000 : 20_000_000_000)
             guard !Task.isCancelled else { return }
-            if collecting { collecting = false; tuoleiMsg = "这页没聚到图（换列表页或大图页再试）" }
+            if collecting {
+                collecting = false
+                tuoleiMsg = multiPage ? "整段没聚完（页数多/网慢；再试或只聚这页）" : "这页没聚到图（换列表页或大图页再试）"
+            }
         }
     }
 
@@ -276,7 +280,8 @@ final class BrowserModel: NSObject, ObservableObject,
             tuolei = TuoleiHit(title: (j["t"] as? String) ?? "", urls: arr,
                                ws: (j["w"] as? [Int]) ?? Array(repeating: 0, count: arr.count),
                                hs: (j["h"] as? [Int]) ?? Array(repeating: 0, count: arr.count),
-                               page: (j["page"] as? String) ?? "")
+                               page: (j["page"] as? String) ?? "",
+                               pages: (j["pg"] as? Int) ?? 1)   // v1.10.209: 连聚页数
         } else {
             tuoleiMsg = "这页没聚到图（换列表页或大图页再试）"
         }
@@ -396,6 +401,7 @@ struct BoxBrowserView: View {
     @State private var showBookmarks = false
     @State private var showJobs = false
     @State private var showMark = false
+    @State private var showCollect = false   // v1.10.209: ✨ 聚图范围二选
     @State private var markName = ""
     @State private var bookName = ""
     @FocusState private var urlFocused: Bool
@@ -457,6 +463,11 @@ struct BoxBrowserView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)     // 把底部 tab 也让给网页
         .sheet(item: $m.tuolei) { TuoleiSheet(hit: $0) }
+        .confirmationDialog("图叻 · 怎么聚", isPresented: $showCollect, titleVisibility: .hidden) {
+            Button("整段连聚（当前页起往后, 至多 8 页）") { m.collect(multiPage: true) }
+            Button("只聚这页") { m.collect(multiPage: false) }
+            Button("取消", role: .cancel) {}
+        }
         .alert("图叻", isPresented: Binding(
             get: { !m.tuoleiMsg.isEmpty },
             set: { if !$0 { m.tuoleiMsg = "" } })) {
@@ -506,7 +517,7 @@ struct BoxBrowserView: View {
             Button { m.web.goForward() } label: { Image(systemName: "chevron.forward") }.disabled(!m.canFwd)
             Button { m.web.reload() } label: { Image(systemName: "arrow.clockwise") }
             Spacer(minLength: 4)
-            Button { m.collect() } label: {
+            Button { showCollect = true } label: {
                 if m.collecting { ProgressView().controlSize(.small) }
                 else { Image(systemName: "wand.and.stars").foregroundStyle(HgAcc.c) }
             }

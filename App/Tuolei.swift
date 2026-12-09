@@ -90,21 +90,26 @@ struct TuoleiHit: Identifiable {
     let ws: [Int]
     let hs: [Int]
     let page: String
+    let pages: Int = 1   // v1.10.209: 连聚页数(1=单页; memberwise 默认值, 旧调用点零改动)
 }
 
 enum TuoleiJS {
-    // v4 (v1.10.208)：增量收集——边滚边收（虚拟化站滚出屏就卸 DOM, 旧版"滚完回顶一次性收"对这类站零收获）;
-    // 连 3 轮无新增早停; 封顶 400; 溯源阶梯/广告过滤与 v3 同款
+    // v5 (v1.10.209)：mode 参数 "single"/"multi"——multi=整段连聚(跟分页链接 fetch+DOMParser 至多 8 页, 全局去重封顶 800);
+    // single=v4 增量收集(封顶 400); 溯源阶梯/广告过滤同系
     static let collect = """
-    (() => {
+    ((mode) => {
       (async () => {
-        const CAP = 400;
+        const MULTI = mode === 'multi';
+        const CAP = MULTI ? 800 : 400;
+        const MAXP = MULTI ? 8 : 1;
         const seen = new Set(); const urls = [], ws = [], hs = [];
-        const push = (s, w, h) => {
+        let pages = 1;
+        const push = (s, w, h, base) => {
           if (urls.length >= CAP) return;
-          try { s = new URL(s, location.href).href.split('#')[0]; } catch (e) { return; }
-          if (!/^https?:/i.test(s) || s.startsWith('data:') || seen.has(s)) return;
-          seen.add(s); urls.push(s); ws.push(w | 0); hs.push(h | 0);
+          let abs;
+          try { abs = new URL(s, base || location.href).href.split('#')[0]; } catch (e) { return; }
+          if (!/^https?:/i.test(abs) || abs.startsWith('data:') || seen.has(abs)) return;
+          seen.add(abs); urls.push(abs); ws.push(w | 0); hs.push(h | 0);
         };
         const pick = im => {
           const d = im.dataset || {};
@@ -165,12 +170,102 @@ enum TuoleiJS {
         }
         const og = document.querySelector('meta[property="og:image"], meta[name="og:image"]');
         if (og && og.content) push(og.content, 0, 0);
+        // 阶段二(multi)：整段连聚——findNext 三级(rel=next → 文本 下一页/next/›/» → href 页码模式+1), fetch 同源页 DOMParser 解析,
+        // 走原始属性路径收集(解析文档的 img.src 不可靠), 尺寸记 0(尺寸筛放行), 链式翻到无下一页/8 页/连续两空页为止
+        if (MULTI) {
+          const findNext = (doc, base) => {
+            const n = doc.querySelector('a[rel~="next"]');
+            if (n) {
+              const h = n.getAttribute('href');
+              if (h) { try { return new URL(h, base).href; } catch (e) {} }
+            }
+            const as = doc.querySelectorAll('a[href]');
+            for (const a of as) {
+              const t = (a.textContent || '').replace(/\\s+/g, '').toLowerCase();
+              if (t === '下一页' || t === '下页' || t === 'next' || t === '›' || t === '»') {
+                const h = a.getAttribute('href');
+                if (h) { try { return new URL(h, base).href; } catch (e) {} }
+              }
+            }
+            const curM = base.match(/[?&](?:page|p|pg)=(\\d+)/i) || base.match(/\\/page\\/(\\d+)/i) || base.match(/-(\\d+)\\.html?$/i);
+            const curN = curM ? parseInt(curM[1]) : 1;
+            for (const a of as) {
+              const h = a.getAttribute('href') || '';
+              const m = h.match(/[?&](?:page|p|pg)=(\\d+)/i) || h.match(/\\/page\\/(\\d+)/i) || h.match(/-(\\d+)\\.html?$/i);
+              if (m) {
+                const nn = parseInt(m[1]);
+                if (nn === curN + 1) { try { return new URL(h, base).href; } catch (e) {} }
+              }
+            }
+            return null;
+          };
+          const pickFetched = im => {
+            const d = im.dataset || {};
+            for (const k of ['src','original','lazySrc','actualSrc','actualsrc','origin','big','full','zoom','imgurl','img']) {
+              const v = d[k];
+              if (v && !/^(data:|blob:)/i.test(v)) return v;
+            }
+            const ss = im.getAttribute('srcset');
+            if (ss) {
+              let best = 0, cand = null;
+              for (const p of ss.split(',')) {
+                const t = p.trim().split(/\\s+/);
+                const n = parseInt(t[1]) || 0;
+                if (n > best) { best = n; cand = t[0]; }
+              }
+              if (cand) return cand;
+            }
+            const raw = im.getAttribute('src');
+            if (raw && !/^(data:|blob:)/i.test(raw)) return raw;
+            return null;
+          };
+          const collectFetched = (doc, base) => {
+            for (const im of doc.images) {
+              if (urls.length >= CAP) break;
+              if (adish(im)) continue;
+              let s = pickFetched(im);
+              if (!s) {
+                const a = im.closest && im.closest('a[href]');
+                const ah = a && a.getAttribute('href');
+                if (ah && /\\.(jpe?g|png|webp|gif)([?#]|$)/i.test(ah)) s = ah;
+              }
+              if (s) push(s, 0, 0, base);
+            }
+            for (const a of doc.links) {
+              if (urls.length >= CAP) break;
+              const h0 = (a.getAttribute('href') || '').split('#')[0];
+              if (/\\.(jpe?g|png|webp|gif)(\\?|$)/i.test(h0)) push(h0, 0, 0, base);
+            }
+            const og2 = doc.querySelector('meta[property="og:image"], meta[name="og:image"]');
+            if (og2 && og2.content) push(og2.content, 0, 0, base);
+          };
+          let doc = document, base = location.href;
+          let empty = 0;
+          for (let p = 1; p < MAXP; p++) {
+            const n0 = urls.length;
+            const nextUrl = findNext(doc, base);
+            if (!nextUrl || nextUrl === base) break;
+            let html = null;
+            try {
+              const r = await fetch(nextUrl, { credentials: 'same-origin', signal: AbortSignal.timeout(9000) });
+              if (r.ok) html = await r.text();
+            } catch (e) { break; }
+            if (!html) break;
+            let d2 = null;
+            try { d2 = new DOMParser().parseFromString(html, 'text/html'); } catch (e) { break; }
+            if (!d2) break;
+            collectFetched(d2, nextUrl);
+            doc = d2; base = nextUrl; pages += 1;
+            if (urls.length >= CAP) break;
+            if (urls.length === n0) { empty += 1; if (empty >= 2) break; } else { empty = 0; }
+          }
+        }
         window.webkit.messageHandlers.boxtuolei.postMessage(JSON.stringify({
-          t: (document.title || location.hostname).trim(), u: urls, w: ws, h: hs, page: location.href
+          t: (document.title || location.hostname).trim(), u: urls, w: ws, h: hs, page: location.href, pg: pages
         }));
       })();
       return 'go';
-    })()
+    })
     """
 }
 
@@ -295,7 +390,7 @@ struct TuoleiSheet: View {
                 .buttonStyle(.borderless).font(.callout)
                 .padding(16)
             }
-            .navigationTitle("图叻 · 聚到 \(rows.count) 张")
+            .navigationTitle(hit.pages > 1 ? "图叻 · \(rows.count) 张 / \(hit.pages) 页" : "图叻 · 聚到 \(rows.count) 张")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { sel = Set(rows) }
             .onChange(of: minSide) { _, _ in sel = Set(rows) }
