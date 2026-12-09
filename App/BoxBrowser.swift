@@ -74,6 +74,22 @@ final class BrowserModel: NSObject, ObservableObject,
         }
     }
 
+    // MARK: cookie 防盗链(v1.10.208 存图/聚图共用: 裸 URLSession 不带浏览器 cookie, CF 清场站/需登录站一律 403)
+    static func cookieList() async -> [HTTPCookie] {
+        await withCheckedContinuation { (c: CheckedContinuation<[HTTPCookie], Never>) in
+            WKWebsiteDataStore.default().httpCookieStore.getAllCookies { c.resume(returning: $0) }
+        }
+    }
+    static func cookieHeader(_ cookies: [HTTPCookie], for url: URL) -> String? {
+        guard let host = url.host?.lowercased() else { return nil }
+        let matched = cookies.filter { ck in
+            let d = ck.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            return !d.isEmpty && (host == d || host.hasSuffix("." + d))
+        }
+        guard !matched.isEmpty else { return nil }
+        return HTTPCookie.requestHeaderFields(with: matched)["Cookie"]
+    }
+
     func go(_ raw: String) {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return }
@@ -129,55 +145,59 @@ final class BrowserModel: NSObject, ObservableObject,
         }
     }
 
-    // 存图：带 referer 抓原图 → 相册（v1.10.207 必修①: 旧版四连哑火全静默——tmp 永不删/无回调/HTTP 状态与内容不验/零反馈；现全链横幅报信）
+    // 存图：带 referer 抓原图 → 相册（v1.10.207 必修①: 全链横幅报信; v1.10.208: + cookie 防盗链）
     func saveImage(_ src: String) {
         guard let u = URL(string: src), let sch = u.scheme, sch == "http" || sch == "https" else { return }
-        func grantThenSave() {
-            var req = URLRequest(url: u)
-            req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
-            if let r = web.url?.deletingPathExtension().absoluteString { req.setValue(r, forHTTPHeaderField: "Referer") }
-            URLSession.shared.dataTask(with: req) { data, resp, _ in
-                // 2xx + 能解成图双验: 防盗链 200+HTML 错误页不再照存成 .jpg 垃圾
-                guard let d = data, let hr = resp as? HTTPURLResponse, (200 ..< 300 ~= hr.statusCode),
-                      UIImage(data: d) != nil else {
-                    BoxIsland.banner("勾栏 · 存图", "存图失败（可能被防盗链拦了；可试聚图✨或复制直链）")
-                    return
-                }
-                // 扩展名随 URL 真实路径（旧版 hasSuffix 带 query 永不中, PNG 存成 .jpg）
-                let ext: String
-                switch u.pathExtension.lowercased() {
-                case "png": ext = ".png"
-                case "webp": ext = ".webp"
-                case "gif": ext = ".gif"
-                default: ext = ".jpg"
-                }
-                let tmp = URL(fileURLWithPath: NSTemporaryDirectory() + "bx_" + UUID().uuidString + ext)
-                guard (try? d.write(to: tmp)) != nil else {
-                    BoxIsland.banner("勾栏 · 存图", "存图失败（写盘没成）")
-                    return
-                }
-                // 双参重载等完成 + 回调删 tmp（旧版 fire-and-forget, bx_ 文件无限累积）
-                PHPhotoLibrary.shared().performChanges({
-                    PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: tmp)
-                }, completionHandler: { ok, _ in
-                    try? FileManager.default.removeItem(at: tmp)
-                    BoxIsland.banner("勾栏 · 存图", ok ? "已存相册" : "相册写入失败")
-                })
-            }.resume()
-        }
-        // 权限先问一次: 同步查状态, 只在 notDetermined 时弹系统框（旧版每次存图都 request 一遍）
-        switch PHPhotoLibrary.authorizationStatus(for: .addOnly) {
-        case .authorized, .limited:
-            grantThenSave()
-        case .notDetermined:
-            PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
-                DispatchQueue.main.async {
-                    if s == .authorized || s == .limited { grantThenSave() }
-                    else { BoxIsland.banner("勾栏 · 存图", "相册权限没给，去 设置→照片 里开") }
-                }
+        Task { @MainActor in
+            let cookies = await BrowserModel.cookieList()   // v1.10.208: cookie 防盗链(CF 清场站/需登录站)
+            func grantThenSave() {
+                var req = URLRequest(url: u)
+                req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+                if let r = web.url?.deletingPathExtension().absoluteString { req.setValue(r, forHTTPHeaderField: "Referer") }
+                if let ch = BrowserModel.cookieHeader(cookies, for: u) { req.setValue(ch, forHTTPHeaderField: "Cookie") }
+                URLSession.shared.dataTask(with: req) { data, resp, _ in
+                    // 2xx + 能解成图双验: 防盗链 200+HTML 错误页不再照存成 .jpg 垃圾
+                    guard let d = data, let hr = resp as? HTTPURLResponse, (200 ..< 300 ~= hr.statusCode),
+                          UIImage(data: d) != nil else {
+                        BoxIsland.banner("勾栏 · 存图", "存图失败（可能被防盗链拦了；可试聚图✨或复制直链）")
+                        return
+                    }
+                    // 扩展名随 URL 真实路径（旧版 hasSuffix 带 query 永不中, PNG 存成 .jpg）
+                    let ext: String
+                    switch u.pathExtension.lowercased() {
+                    case "png": ext = ".png"
+                    case "webp": ext = ".webp"
+                    case "gif": ext = ".gif"
+                    default: ext = ".jpg"
+                    }
+                    let tmp = URL(fileURLWithPath: NSTemporaryDirectory() + "bx_" + UUID().uuidString + ext)
+                    guard (try? d.write(to: tmp)) != nil else {
+                        BoxIsland.banner("勾栏 · 存图", "存图失败（写盘没成）")
+                        return
+                    }
+                    // 双参重载等完成 + 回调删 tmp（旧版 fire-and-forget, bx_ 文件无限累积）
+                    PHPhotoLibrary.shared().performChanges({
+                        PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: tmp)
+                    }, completionHandler: { ok, _ in
+                        try? FileManager.default.removeItem(at: tmp)
+                        BoxIsland.banner("勾栏 · 存图", ok ? "已存相册" : "相册写入失败")
+                    })
+                }.resume()
             }
-        default:
-            BoxIsland.banner("勾栏 · 存图", "相册权限没给，去 设置→照片 里开")
+            // 权限先问一次: 同步查状态, 只在 notDetermined 时弹系统框（旧版每次存图都 request 一遍）
+            switch PHPhotoLibrary.authorizationStatus(for: .addOnly) {
+            case .authorized, .limited:
+                grantThenSave()
+            case .notDetermined:
+                PHPhotoLibrary.requestAuthorization(for: .addOnly) { s in
+                    DispatchQueue.main.async {
+                        if s == .authorized || s == .limited { grantThenSave() }
+                        else { BoxIsland.banner("勾栏 · 存图", "相册权限没给，去 设置→照片 里开") }
+                    }
+                }
+            default:
+                BoxIsland.banner("勾栏 · 存图", "相册权限没给，去 设置→照片 里开")
+            }
         }
     }
 
@@ -239,7 +259,7 @@ final class BrowserModel: NSObject, ObservableObject,
         web.evaluateJavaScript(TuoleiJS.collect, completionHandler: nil)
         tuoleiTimeout?.cancel()
         tuoleiTimeout = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            try? await Task.sleep(nanoseconds: 20_000_000_000)   // v1.10.208: 增量收集最坏 ~13s, 10s 放宽防误报(到达即取消)
             guard !Task.isCancelled else { return }
             if collecting { collecting = false; tuoleiMsg = "这页没聚到图（换列表页或大图页再试）" }
         }
@@ -248,6 +268,7 @@ final class BrowserModel: NSObject, ObservableObject,
     private func tuoleiArrive(_ raw: Any?) {
         tuoleiTimeout?.cancel()
         collecting = false
+        tuoleiMsg = ""   // v1.10.208: 晚到结果落地即清掉旧超时报错(旧版错误消息和选图面板会同时弹)
         if let s = raw as? String, let d = s.data(using: .utf8),
            let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
            let arr = j["u"] as? [String], !arr.isEmpty {

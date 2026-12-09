@@ -93,17 +93,19 @@ struct TuoleiHit: Identifiable {
 }
 
 enum TuoleiJS {
-    // v3：原图溯源（data 属性 → srcset 最大档 → 包裹链接 href）+ 广告容器识别 + 尺寸上报
+    // v4 (v1.10.208)：增量收集——边滚边收（虚拟化站滚出屏就卸 DOM, 旧版"滚完回顶一次性收"对这类站零收获）;
+    // 连 3 轮无新增早停; 封顶 400; 溯源阶梯/广告过滤与 v3 同款
     static let collect = """
     (() => {
       (async () => {
-        for (let i = 0; i < 24; i++) {
-          window.scrollBy(0, innerHeight * 0.9);
-          await new Promise(r => setTimeout(r, 280));
-          if ((window.innerHeight + window.scrollY) >= document.body.scrollHeight - 12) break;
-        }
-        window.scrollTo(0, 0);
-        await new Promise(r => setTimeout(r, 250));
+        const CAP = 400;
+        const seen = new Set(); const urls = [], ws = [], hs = [];
+        const push = (s, w, h) => {
+          if (urls.length >= CAP) return;
+          try { s = new URL(s, location.href).href.split('#')[0]; } catch (e) { return; }
+          if (!/^https?:/i.test(s) || s.startsWith('data:') || seen.has(s)) return;
+          seen.add(s); urls.push(s); ws.push(w | 0); hs.push(h | 0);
+        };
         const pick = im => {
           const d = im.dataset || {};
           for (const k of ['src','original','lazySrc','lazy-src','actualsrc','actual-src','origin','big','full','zoom','imgurl','img']) {
@@ -131,18 +133,32 @@ enum TuoleiJS {
           }
           return false;
         };
-        const seen = new Set(); const urls = [], ws = [], hs = [];
-        const push = (s, w, h) => {
-          try { s = new URL(s, location.href).href.split('#')[0]; } catch (e) { return; }
-          if (!/^https?:/i.test(s) || s.startsWith('data:') || seen.has(s)) return;
-          seen.add(s); urls.push(s); ws.push(w | 0); hs.push(h | 0);
+        const collectNow = () => {
+          for (const im of document.images) {
+            if (urls.length >= CAP) break;
+            if (adish(im)) continue;
+            const s = pick(im);
+            if (!s || String(s).startsWith('data:')) continue;
+            push(s, im.naturalWidth || im.width || 0, im.naturalHeight || im.height || 0);
+          }
         };
-        for (const im of document.images) {
-          if (adish(im)) continue;
-          const s = pick(im);
-          if (!s || String(s).startsWith('data:')) continue;
-          push(s, im.naturalWidth || im.width || 0, im.naturalHeight || im.height || 0);
+        var idle = 0;
+        for (let i = 0; i < 40; i++) {
+          const before = urls.length;
+          collectNow();
+          window.scrollBy(0, innerHeight * 0.9);
+          await new Promise(r => setTimeout(r, 350));
+          if ((window.innerHeight + window.scrollY) >= document.body.scrollHeight - 12) {
+            await new Promise(r => setTimeout(r, 400));
+            collectNow();
+            break;
+          }
+          if (urls.length >= CAP) break;
+          if (urls.length === before) { idle += 1; if (idle >= 3) break; } else { idle = 0; }
         }
+        window.scrollTo(0, 0);
+        await new Promise(r => setTimeout(r, 250));
+        collectNow();
         for (const a of document.links) {
           const h0 = (a.href || '').split('#')[0];
           if (/\\.(jpe?g|png|webp|gif)(\\?|$)/i.test(h0)) push(h0, 0, 0);
@@ -303,11 +319,6 @@ struct TuoleiSheet: View {
                 TuoleiJobs.shared.finish(jid)
                 if TuoleiJobs.shared.runningCount == 0 { app.keepAlive.stop() }
             }
-            let ext = { (u: String) -> String in
-                let p = u.split(separator: "?")[0]
-                for e in ["png", "webp", "gif"] where p.hasSuffix(e) { return "." + e }
-                return ".jpg"
-            }
             // v1.10.206 必修②: 相册权限循环前问一次(旧版每图问一次; 未授权时全静默跳过但横幅照报"已存N张")
             var albumOK = true
             if dest == 1 {
@@ -317,41 +328,33 @@ struct TuoleiSheet: View {
                 albumOK = (st == .authorized || st == .limited)
             }
             let dir: URL? = dest == 0 ? SavePaths.seriesDir(base: "图集", name: album) : nil   // v189 画廊并入图集柜
+            // v1.10.208: cookie 防盗链——浏览器 cookie 全量取一次, 按域附进请求(CF 清场站/需登录站从 403 变能下)
+            let cookies = await BrowserModel.cookieList()
             var savedCount = 0   // v1.10.206 必修③: 只数真落盘成功的(旧版 done=处理数、进度条双计失败、画廊写失败被 try? 吞)
-            for (n, i) in picked.enumerated() {
-                let u = hit.urls[i]
-                let fn = String(format: "%03d", n + 1) + ext(u)
-                var ok = false
-                if let url = URL(string: u) {
-                    var req = URLRequest(url: url)
-                    req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
-                    req.setValue(hit.page, forHTTPHeaderField: "Referer")
-                    do {
-                        let (data, _) = try await URLSession.shared.data(for: req)
-                        if data.count > 3_000 {
-                            // v1.10.206 必修①: 边下边写盘(旧版全批 Data 攒内存, 200 张大图≈400MB jetsam 风险)
-                            if dest == 1 {
-                                let tmp = URL(fileURLWithPath: NSTemporaryDirectory() + "tl_\(UUID().uuidString.prefix(8))_\(fn)")   // 随机前缀: 重跑不再覆盖在飞写入
-                                if (try? data.write(to: tmp)) != nil {
-                                    // v1.10.206 必修②: 双参重载等完成 + 回调删 tmp(旧版 fire-and-forget 无回调、tmp 永不删)
-                                    ok = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
-                                        PHPhotoLibrary.shared().performChanges({
-                                            PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: tmp)
-                                        }, completionHandler: { success, _ in
-                                            try? FileManager.default.removeItem(at: tmp)
-                                            c.resume(returning: success)
-                                        })
-                                    }
-                                }
-                            } else if let d = dir {
-                                ok = ((try? data.write(to: d.appendingPathComponent(fn))) != nil)
-                            }
+            // v1.10.208: 3 路并发 + 失败自动重试一次(旧版串行单发, 大批量慢且一抖就败)
+            await withTaskGroup(of: (Int, Bool).self) { group in
+                var next = 0
+                func spawn() {
+                    guard next < picked.count else { return }
+                    let n = next; next += 1
+                    let i = picked[n]
+                    group.addTask {
+                        var ok = false
+                        for attempt in 0..<2 {
+                            if attempt > 0 { try? await Task.sleep(nanoseconds: 500_000_000) }
+                            ok = await TuoleiSheet.fetchOne(hit: hit, i: i, n: n, cookies: cookies, dir: dir, dest: dest, albumOK: albumOK)
+                            if ok { break }
                         }
-                    } catch { }
+                        return (n, ok)
+                    }
                 }
-                if ok { savedCount += 1 } else { failed += 1 }
-                done = savedCount
-                TuoleiJobs.shared.progress(jid, done, failed)
+                spawn(); spawn(); spawn()
+                for await (_, ok) in group {
+                    if ok { savedCount += 1 } else { failed += 1 }
+                    done = savedCount
+                    TuoleiJobs.shared.progress(jid, done, failed)
+                    spawn()
+                }
             }
             running = false
             BoxIsland.banner("勾栏 · 图叻", savedCount == 0
@@ -359,6 +362,41 @@ struct TuoleiSheet: View {
                              : "「\(String(album.prefix(20)))」已存 \(savedCount) 张" + (failed > 0 ? "，失败 \(failed)" : ""))
             dismiss()
         }
+    }
+
+    // v1.10.208: 单张下载+落盘(3 路并发子任务本体; nonisolated 离主线程跑; 2xx+可解码双验, 防盗链 200+HTML 错误页不再存成垃圾)
+    private nonisolated static func fetchOne(hit: TuoleiHit, i: Int, n: Int, cookies: [HTTPCookie], dir: URL?, dest: Int, albumOK: Bool) async -> Bool {
+        if dest == 1, !albumOK { return false }   // v1.10.208: 权限没给直接判败, 别白下 400 张
+        let u = hit.urls[i]
+        guard let url = URL(string: u) else { return false }
+        let p = u.split(separator: "?")[0]
+        var ext = ".jpg"
+        for e in ["png", "webp", "gif"] where p.hasSuffix(e) { ext = "." + e; break }
+        let fn = String(format: "%03d", n + 1) + ext
+        var req = URLRequest(url: url)
+        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+        req.setValue(hit.page, forHTTPHeaderField: "Referer")
+        if let ch = BrowserModel.cookieHeader(cookies, for: url) { req.setValue(ch, forHTTPHeaderField: "Cookie") }
+        guard let pair = try? await URLSession.shared.data(for: req) else { return false }
+        let (data, resp) = pair
+        guard let hr = resp as? HTTPURLResponse, (200 ..< 300 ~= hr.statusCode),
+              data.count > 3_000, UIImage(data: data) != nil else { return false }
+        if dest == 1 {
+            guard albumOK else { return false }
+            let tmp = URL(fileURLWithPath: NSTemporaryDirectory() + "tl_\(UUID().uuidString.prefix(8))_\(fn)")   // 随机前缀: 重跑不再覆盖在飞写入
+            guard (try? data.write(to: tmp)) != nil else { return false }
+            return await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                PHPhotoLibrary.shared().performChanges({
+                    PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: tmp)
+                }, completionHandler: { success, _ in
+                    try? FileManager.default.removeItem(at: tmp)
+                    c.resume(returning: success)
+                })
+            }
+        } else if let d = dir {
+            return ((try? data.write(to: d.appendingPathComponent(fn))) != nil)   // v1.10.206 必修①: 边下边写盘, 内存恒一张
+        }
+        return false
     }
 }
 
