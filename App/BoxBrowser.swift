@@ -75,12 +75,13 @@ final class BrowserModel: NSObject, ObservableObject,
     }
 
     // MARK: cookie 防盗链(v1.10.208 存图/聚图共用: 裸 URLSession 不带浏览器 cookie, CF 清场站/需登录站一律 403)
-    static func cookieList() async -> [HTTPCookie] {
+    // nonisolated 必须标: BrowserModel 是 @MainActor 类, 成员默认继承隔离, 下载回调/fetchOne 都是非隔离上下文
+    nonisolated static func cookieList() async -> [HTTPCookie] {
         await withCheckedContinuation { (c: CheckedContinuation<[HTTPCookie], Never>) in
             WKWebsiteDataStore.default().httpCookieStore.getAllCookies { c.resume(returning: $0) }
         }
     }
-    static func cookieHeader(_ cookies: [HTTPCookie], for url: URL) -> String? {
+    nonisolated static func cookieHeader(_ cookies: [HTTPCookie], for url: URL) -> String? {
         guard let host = url.host?.lowercased() else { return nil }
         let matched = cookies.filter { ck in
             let d = ck.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
