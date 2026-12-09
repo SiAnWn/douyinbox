@@ -90,7 +90,7 @@ struct TuoleiHit: Identifiable {
     let ws: [Int]
     let hs: [Int]
     let page: String
-    let pages: Int = 1   // v1.10.209: 连聚页数(1=单页; memberwise 默认值, 旧调用点零改动)
+    var pages: Int = 1   // v1.10.209 二轮: 连聚页数(1=单页)。必须 var——let+初值不进 memberwise init, 传 pages: 报 extra argument
 }
 
 enum TuoleiJS {
