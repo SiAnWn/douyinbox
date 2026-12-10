@@ -14,11 +14,13 @@ private struct PlateIcon: View {
     let sys: String
     let color: Color
     var body: some View {
+        // v1.10.217 dir-1: 铭牌改 ink 底描边方印谱系(直角), 功能色留作描边色
         Image(systemName: sys)
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(HgTok.paper)
             .frame(width: 29, height: 29)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(color))
+            .background(HgTok.ink)
+            .overlay(Rectangle().strokeBorder(color, lineWidth: 1.5))
     }
 }
 

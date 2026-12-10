@@ -418,11 +418,15 @@ struct PlayerView: View {
                     .transition(.opacity)
                 }
                 if !pc.playing {
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 60))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .shadow(radius: 6)
+                    // v1.10.217 dir-1: 暂停徽标 = ink55 圆 + 白细环 + 纸色播符(与坊同款)
+                    ZStack {
+                        Circle().fill(HgTok.ink.opacity(0.55))
+                        Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(HgTok.paper)
+                    }
+                    .frame(width: 68, height: 68)
                 }
             } else {
                 empty
@@ -473,18 +477,22 @@ struct PlayerView: View {
         HStack {
             Button { app.toggleFav(cur.id) } label: {
                 Image(systemName: app.favHas(cur.id) ? "star.fill" : "star")
-                    .font(.title2).foregroundStyle(.white).shadow(radius: 3)
+                    .font(.title2)
+                    .foregroundStyle(app.favHas(cur.id) ? HgTok.cin : HgTok.paper)
+                    .shadow(color: HgTok.ink.opacity(0.7), radius: 3)   // v1.10.217 dir-1: 在追=朱砂星
             }
             Spacer()
             Button { app.autoAdvance.toggle() } label: {
-                Text(app.autoAdvance ? "自动" : "手动").font(.subheadline).foregroundStyle(.white)
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(Capsule().fill(.black.opacity(0.45)))
+                Text(app.autoAdvance ? "自动" : "手动").font(.subheadline)
+                    .foregroundStyle(HgTok.paper)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(HgTok.ink.opacity(0.75))   // v1.10.217 dir-1 ink85 直角
             }
             Button { app.aspectFill.toggle() } label: {
-                Text(app.aspectFill ? "拉伸" : "适配").font(.subheadline).foregroundStyle(.white)
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .background(Capsule().fill(.black.opacity(0.45)))
+                Text(app.aspectFill ? "拉伸" : "适配").font(.subheadline)
+                    .foregroundStyle(HgTok.paper)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(HgTok.ink.opacity(0.75))
             }
         }
         .padding()
@@ -496,13 +504,15 @@ struct PlayerView: View {
             HStack(spacing: 8) {
                 Button { Orient.toggle() } label: {
                     Text(Orient.isLandscape ? "竖屏" : "横屏")
-                        .font(.subheadline).foregroundStyle(.white)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(Capsule().fill(.black.opacity(0.45)))
+                        .font(.subheadline).foregroundStyle(HgTok.paper)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(HgTok.ink.opacity(0.75))
                 }
                 Spacer()
-                Text(cur.title).font(.headline).foregroundStyle(.white).lineLimit(1)
+                Text(cur.title).font(HgFont.song(15)).bold()
+                    .foregroundStyle(HgTok.paper).lineLimit(1)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                    .shadow(color: HgTok.ink.opacity(0.7), radius: 0, x: 2, y: 2)   // v1.10.217 dir-1 宋体纸色错影
                 Spacer()
                 Color.clear.frame(width: 60, height: 1)
             }
@@ -513,13 +523,16 @@ struct PlayerView: View {
 
     private var empty: some View {
         VStack(spacing: 14) {
-            Image(systemName: "play.circle").font(.system(size: 54)).foregroundStyle(.white.opacity(0.6))
+            // v1.10.217 dir-1: 空态戏单化(纸色符号+朱砂直角块钮)
+            Image(systemName: "play.circle").font(.system(size: 54))
+                .foregroundStyle(HgTok.paper.opacity(0.6))
             Text("还没有视频\n去「解析」下载，或到「库」选择")
-                .multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.7))
+                .multilineTextAlignment(.center).foregroundStyle(HgTok.paper.opacity(0.7))
             Button { app.startShuffle() } label: {
-                Text("开始随机播放").foregroundStyle(.white)
-                    .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(Capsule().fill(.white.opacity(0.2)))
+                Text("开始随机播放").font(HgFont.song(14)).bold()
+                    .foregroundStyle(HgTok.paper)
+                    .padding(.horizontal, 16).padding(.vertical, 9)
+                    .background(HgTok.cin)
             }
         }
         .padding()
@@ -966,11 +979,15 @@ struct EpisodePlayer: View {
                     .transition(.opacity)
                 }
                 if !pc.playing {
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 60))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .shadow(radius: 6)
+                    // v1.10.217 dir-1: 暂停徽标 = ink55 圆 + 白细环 + 纸色播符(与坊同款)
+                    ZStack {
+                        Circle().fill(HgTok.ink.opacity(0.55))
+                        Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(HgTok.paper)
+                    }
+                    .frame(width: 68, height: 68)
                 }
             }
         }
