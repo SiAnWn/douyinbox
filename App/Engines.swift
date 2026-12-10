@@ -36,9 +36,6 @@ enum KeyStore {
         let k = e == .svparse ? svKey : dyjxKey
         Ledger.setKeyValue(k, v.trimmingCharacters(in: .whitespacesAndNewlines))
     }
-    static var legacyMigrated: Bool {
-        UserDefaults.standard.bool(forKey: "legacyKeyMigrated")
-    }
 }
 
 // 引擎允许的平台域名
@@ -124,13 +121,6 @@ enum ParseRouter {
         }
     }
 
-    // 合集批量用：指定引擎直连 ifphp（内部自动记录配额）
-    @MainActor
-    static func originalURL(link: String) async throws -> URL {
-        let r = try await parse(link: link)
-        guard let top = r.options.first else { throw GError.noStream }
-        return top.url
-    }
 }
 
 // MARK: - ifphp 通用解析（dyjx / svparse 同构）

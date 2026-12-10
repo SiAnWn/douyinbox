@@ -37,7 +37,6 @@ struct AlbumItem: Identifiable, Hashable {
 
 enum ImgKinds {
     static let exts = ["jpg", "jpeg", "png", "webp", "heic", "gif", "bmp"]
-    static let prefixes = ["图集_"]     // 库根下图集文件夹识别前缀
     static func isImage(_ u: URL) -> Bool { exts.contains(u.pathExtension.lowercased()) }
 }
 
@@ -122,15 +121,6 @@ enum Library {
                                  cover: files.first, modDate: mod, url: d))
         }
         return out.sorted { $0.modDate > $1.modDate }
-    }
-
-    // 按文件名中的数字升序（无数字排最后）
-    static func scanNumeric(_ dir: URL) -> [VideoItem] {
-        scan(in: dir).sorted { a, b in
-            let na = numKey(a.title), nb = numKey(b.title)
-            if na != nb { return na < nb }
-            return a.title < b.title
-        }
     }
 
     static func numKey(_ s: String) -> Int {

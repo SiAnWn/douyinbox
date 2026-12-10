@@ -9,7 +9,6 @@ struct ParseView: View {
     // v1.10.192 防重记忆跨冷启动: 上次自动处理过的链接存进偏好, 重启app也不装失忆
     @State private var lastAutoClip = UserDefaults.standard.string(forKey: "lastAutoClipV1") ?? ""
     @State private var autoPickAfterParse = false   // 灵动岛“开始下载”：解析完直接下最优档
-    @State private var islandFrac = 0.0             // 岛下载进度节流（历史遗留）
     @State private var islandDownAnnounced = false  // 岛极简：本轮是否已报过"下载中"
     @State private var status = "粘贴抖音（或B站/快手）链接 → 选清晰度或自动批量"
     @State private var busy = false
@@ -19,7 +18,6 @@ struct ParseView: View {
     @State private var speedText = ""
     @State private var showProgress = false
     @State private var showSettings = false
-    @State private var quota = Quota.zero
     @State private var saveTarget = UserDefaults.standard.integer(forKey: "saveTarget")   // 0库 1私密 2短剧
     @State private var savedLink = ""
     // v1.10.169 拾页三修 state: 短剧在看扫描 / 散件视频缓存 / 全容器实扫占用 / 续播发车
@@ -374,7 +372,7 @@ struct ParseView: View {
                 status = "灵动岛下单：自动解析并下载最优档…"
                 Task { await doParse(link: l) }
             }
-            .onAppear { refreshQuota(); autoFillAndParse(); consumeHgWant(); runScan() }
+            .onAppear { autoFillAndParse(); consumeHgWant(); runScan() }
             // v1.10.170 后台扫描自填: 数量变/回本页/播完回来自扫, 接着看不再是过期账
             .task(id: scanKey &+ scanBump) { runScan() }
             .onChange(of: playNow?.id) { _ in if playNow == nil { scanBump += 1 } }
@@ -523,7 +521,7 @@ struct ParseView: View {
             return
         }
         busy = true; savedLink = link; lastAutoClip = link
-        defer { busy = false; refreshQuota() }
+        defer { busy = false }
         defer { autoPickAfterParse = false }
         // 一键流极速闪回：进 doParse 的第一毫秒就跳回抖音，
         // 跳转解析/合集判断/解析/下载全部在后台完成（API 引擎；网页引擎与红果走老节奏）
@@ -575,9 +573,7 @@ struct ParseView: View {
             if !Hongguo.isHongguo(link),
                let sid = await MixAPI.seriesID(for: resolved),
                let m = try? await MixAPI.fetch(mixID: sid), m.eps.count > 1 {
-                    var upgraded = m
-                    upgraded.freeDefault = true
-                    mix = upgraded
+                    mix = m
                     status = "发现短剧！已升级全集（\(m.eps.count)集）"
                     if earlyReturn {
                         BoxIsland.banner("勾栏 · 短剧合集已备好",
@@ -602,12 +598,11 @@ struct ParseView: View {
                 status = "一键下载：\(o.label)"
                 islandFrac = 0
                 if !earlyReturn {
-                    app.keepAlive.start()      // 静音续命：被抖音顶到后台也不冻结搬运
                 }
                 BoxIsland.update {
-                    $0.phase = "parsing"; $0.link = link; $0.pct = 0
+                    $0.phase = "parsing"; $0.link = link
                     $0.title = String(r.title.prefix(40)); $0.author = String(r.author.prefix(16))
-                    $0.quality = o.label; $0.note = "已开始下载"
+                    $0.note = "已开始下载"
                 }
                 if app.autoReturn && !earlyReturn {
                     Task { @MainActor in
@@ -624,7 +619,7 @@ struct ParseView: View {
             }
             if autoPickAfterParse, let r = result, r.videoID.hasPrefix("hg_") {
                 // 红果一键流：不自动下、不跳抖音，就地弹面板等选（岛显"等待"）
-                BoxIsland.update { $0.phase = "parsing"; $0.pct = 0; $0.note = "已解析，回勾栏选画质" }
+                BoxIsland.update { $0.phase = "parsing"; $0.note = "已解析，回勾栏选画质" }
             }
             status = "选一个清晰度下载"
         } catch {
@@ -639,7 +634,7 @@ struct ParseView: View {
             self.speedText = Naming.fmtSpeed(sps)
             if !self.islandDownAnnounced {
                 self.islandDownAnnounced = true
-                BoxIsland.update { $0.phase = "down"; $0.pct = 0; $0.note = "下载中" }
+                BoxIsland.update { $0.phase = "down"; $0.note = "下载中" }
             }
         }
     }
@@ -662,7 +657,7 @@ struct ParseView: View {
         BoxIsland.lastFinal = nil
         busy = true
         defer {
-            busy = false; refreshQuota()
+            busy = false
             // 岛统一收尾（end 高优通道，覆盖手动/自动/红果/直链全部路径）
             let fin = status
             BoxIsland.finish(ok: fin.hasPrefix("已保存"), note: fin)
@@ -848,7 +843,6 @@ struct ParseView: View {
             var reservations: [String: HongguoLift.Lift] = [:]   // v150 预订单焚化(preload旧medusa 0/75全灭), 表永空=逐集直飞lift
             // v1.10.123 下载与弹幕/档案并行(用户金点子): 下载吃 CDN 带宽、取址吃接口、弹幕吃列表口,
             // 三线互不抢道 → 收割提前发车, 下载多少分钟弹幕就白飘多少分钟, 收尾不再干等
-            HGTrail.note("hgrun early sid=\(sid) n=\(n)")
             let earlyDir = SavePaths.docs.appendingPathComponent("红果短剧/\(seriesName)", isDirectory: true)   // v193 档案与视频同柜
             let earlyPairs = all.filter { $0.playable && $0.number > 0 }.map { (num: $0.number, id: $0.id) }
             // v1.10.154: 冲刺礼让位下载(14:35判每集慢的共犯之一=开局6s并发冲刺抢道),
@@ -871,20 +865,6 @@ struct ParseView: View {
                 if let lf0 = reservations[ep.id] {
                     status = String(format: "红果 %d/%d · 预订单直取 %@", i + 1, n, lf0.definition)
                     let t0 = Date()
-                    let (done, why) = await saveLift(lf0, rel: rel)
-                    if done {
-                        okN += 1
-                        progress = Double(i + 1) / Double(n)
-                        // v1.10.118 事后感速: 快捷线(download 闭包无回调)下完拿文件体积÷用时补报
-                        epSpeed(rel, t0)
-                        continue
-                    }
-                    HGTrail.note("reserve miss ep\(num) \(why.prefix(60)) → 走单车道")
-                }
-                status = String(format: "红果 %d/%d 集 · %@", i + 1, n, def)
-                var savedOK = false
-                var tried = 0
-                var lastWhy = ""
                 while !savedOK && tried < 3 {
                     tried += 1
                     if tried > 1 {
@@ -1057,7 +1037,6 @@ struct ParseView: View {
         return SavePaths.exists(rel: rel)
     }
 
-    private func refreshQuota() { quota = CallStats.current() }
 }
 
 // 集数范围解析："1-5,8,11-13" → Set；坏片段整体返回空

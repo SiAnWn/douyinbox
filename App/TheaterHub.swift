@@ -99,16 +99,6 @@ final class TheaterNav: ObservableObject {
     func go(_ a: HgActor, _ tag: String = "") { push(.actor(a), tag) }
     func openSearch(_ tag: String = "") { push(.search, tag) }
 
-    func back() {
-        guard let b = bind, b.wrappedValue.count > 0 else { return }
-        HGTrail.note("hg nav pop to \(b.wrappedValue.count - 1)")
-        b.wrappedValue.removeLast()
-    }
-
-    func toRoot() {
-        HGTrail.note("hg nav toRoot")
-        bind?.wrappedValue = NavigationPath()
-    }
 }
 
 // MARK: - 精装组件(v1.10.28 抄开心果/红果作业四件套, 适配盒子)
@@ -144,16 +134,6 @@ func hgDay(_ d: String, today: String) -> String {
     }
 }
 
-// 榜单涨跌角标: 新上榜橙NEW / 升红↑ / 降绿↓ / 不变隐身
-func hgArrow(_ ch: RankChange?) -> (String, Color)? {
-    guard let ch else { return nil }
-    switch ch.kind.rawValue {
-    case 0: return ("新", HgAcc.c)
-    case 1: return ("↑" + (ch.places > 0 ? "\(ch.places)" : ""), Color.red)
-    case 2: return ("↓" + (ch.places > 0 ? "\(ch.places)" : ""), Color.green)
-    default: return nil
-    }
-}
 
 // 前三名金银铜奖牌徽章(开心果同款气质, 颜色自调)
 struct RankBadge2: View {
@@ -176,7 +156,6 @@ struct RankBadge2: View {
 // 海报底座: 固定比例+封面 overlay+细描边(v1.9.50 铁律的完全体)
 struct Poster2: View {
     let url: String
-    var radius: CGFloat = 10
     var body: some View {
         Color.clear
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
@@ -1333,13 +1312,6 @@ func hgGridSub(_ s: SeriesSummary) -> String {
     return out
 }
 
-func hgToday() -> String {
-    let f = DateFormatter()
-    f.calendar = Calendar(identifier: .gregorian)
-    f.locale = Locale(identifier: "en_US_POSIX")
-    f.dateFormat = "yyyyMMdd"
-    return f.string(from: Date())
-}
 
 // 双列竖卡的通用版(上新/演员作品等拿不到 SeriesSummary 的场合)
 struct Grid2Lite: View {
@@ -2152,70 +2124,9 @@ private struct NewTab: View {
 
 // MARK: - 演员段
 
-private struct CastRowView: View {
-    let it: RankItem
-    var body: some View {
-        HStack(spacing: 10) {
-            Text("\(it.position)")
-                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                .foregroundStyle(it.position <= 3 ? HgAcc.c : .secondary)
-                .frame(width: 26)
-                    AsyncImage(url: URL(string: hgImgURL(it.avatarUrl.isEmpty ? it.coverUrl : it.avatarUrl))) {
-                $0.resizable().scaledToFill()
-            } placeholder: { HgTok.paper2 }
-                .frame(width: 56, height: 56)
-                .clipShape(Circle())
-            VStack(alignment: .leading, spacing: 3) {
-                Text(it.actor).font(.subheadline).lineLimit(1)
-                let sub = it.details.isEmpty ? it.score : (it.score + " · " + it.details.joined(separator: " "))
-                Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 2)
-    }
-}
-
-func podRing(_ place: Int) -> Color {
-    switch place {
-    case 1: return Color(red: 0.95, green: 0.68, blue: 0.13)
-    case 2: return Color(white: 0.62)
-    default: return Color(red: 0.76, green: 0.47, blue: 0.27)
-    }
-}
 
 
-// 前三名领奖台(金银铜描边圆头像)
-private struct CastPodium: View {
-    let it: RankItem
-    let place: Int
-    var body: some View {
-        VStack(spacing: 6) {
-            ZStack(alignment: .bottom) {
-                Color.clear
-                    .frame(width: 84, height: 84)
-                    .overlay {
-                                AsyncImage(url: URL(string: hgImgURL(it.avatarUrl.isEmpty ? it.coverUrl : it.avatarUrl))) {
-                            $0.resizable().scaledToFill()
-                        } placeholder: { HgTok.paper2 }
-                    }
-                    .clipShape(Circle())
-                    .overlay {
-                        Circle().strokeBorder(podRing(place), lineWidth: 3)
-                    }
-                RankBadge2(rank: place).offset(y: 8)
-            }
-            .padding(.top, 6)
-            Text(it.actor)
-                .font(.subheadline.weight(.bold))
-                .lineLimit(1)
-                .padding(.top, 6)
-            Text(it.score)
-                .font(.caption2).foregroundStyle(HgAcc.c)
-        }
-        .padding(.vertical, 4)
-    }
-}
+
 
 struct ActorPage: View {
     let uid: String
@@ -2571,29 +2482,6 @@ struct TheaterDetailView: View {
         if !sv.author.isEmpty { out += " · " + sv.author }
         if !sv.category.isEmpty { out += " · " + sv.category }
         return out
-    }
-
-    // 数据卡: 收藏/评分/热度, 缺项就少一格, 绝不硬凑(iDuanJu 收缩原则)
-    @ViewBuilder private var statsRow: some View {
-        let cells = statsCells()
-        if !cells.isEmpty {
-            HStack(spacing: 0) {
-                ForEach(Array(cells.enumerated()), id: \.offset) { i, cell in
-                    if i > 0 {
-                        Rectangle().fill(HgTok.ink15).frame(width: 1, height: 34)
-                    }
-                    VStack(spacing: 4) {
-                        Text(cell.0).font(HgFont.mono(17, weight: .bold)).foregroundStyle(HgTok.ink)
-                        Text(cell.1).font(.system(size: 11)).foregroundStyle(HgTok.ink55)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                }
-            }
-            .background(HgTok.paper2)   // v1.10.218 dir-1 纸2 底 ink 边
-            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1))
-            .padding(.horizontal, 16)
-        }
     }
 
     static func fmtCnt(_ n: Int) -> String {

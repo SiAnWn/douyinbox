@@ -17,7 +17,6 @@ enum HgTok {
 enum HgAcc {
     static let c = HgTok.cin        // 主 accent: 文本/徽标/按钮/选中态
     static let deep = HgTok.ink     // 渐变顶色/实心胶囊
-    static let dark = Color(red: 0x14 / 255.0, green: 0x22 / 255.0, blue: 0x1C / 255.0)   // 最暗墨绿: 渐变底色
 }
 
 // 字体 token(交接书 §2): 标题/剧名/印章＝宋体重; 数字＝等宽; 正文 PingFang 系统默认。

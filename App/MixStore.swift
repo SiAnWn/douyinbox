@@ -13,7 +13,6 @@ struct MixData: Identifiable {
     let id: String          // mixID
     let name: String
     let eps: [MixEpisode]
-    var freeDefault: Bool = false   // 短剧升级合集标记(存档兼容)；v1.10.179 起批量默认改扛多平台API
 }
 
 enum MixAPI {

@@ -71,9 +71,6 @@ struct LibraryView: View {
         return 0
     }
 
-    private var vidCount: Int { app.videos.filter { !$0.isAudio }.count }
-    private var audCount: Int { app.videos.filter { $0.isAudio }.count }
-    private var favCount: Int { app.videos.count { app.favHas($0.id) } }
     private var tagChips: [String] { TagStore.chips(ids: Set(app.videos.map { $0.id })) }
 
     // v1.10.164 标签改名工单状态
@@ -426,10 +423,6 @@ struct LibraryView: View {
         }
     }
 
-    private var albumsPage: some View {
-        // v1.10.94 旧"图集_"系统已迁至 画 段(GalleryHomeView·抖音图集) — 此段留档勿用
-        EmptyView()
-    }
     #if false
     private var albumsPageOld: some View {
         ScrollView {
