@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<!-- dir-3 · 安静的档案室（原研哉式）· 勾栏 UI 重设计方向初稿
+     打磨环第 1 轮（Edge headless 1560×2340 截图 → 看图 → 修）最伤三处：
+     1) 拾页五字竖排剧名「长安第三夜」换行成双列（.vname 高度 78px 不够）→ 高 100px、字号 14、字距 3；
+     2) 坊页弹幕淡字压在亮色袍服上读不出 → 移到底部暗区 top:58%、提至 68% 白＋黑描影；
+     3) 映页续播卡海报（noir1 近乎全白）在黑屏上像空块 → 夜行者换 shadow7 黑白霜纹；
+        连带：场 rail 第三张改 glare32 夜山（裁切边仍有内容）、详情演员圆头像裁到面部、
+        详情头图裁切上移、六台错落加微偏移（拾400/坊455/映415/藏1265/场1290/详情1320）。
+     交互为人工过一遍代（无 playwright 点击环境）：印文签切页/段签、卡点详情浮层、
+     坊双击暂停徽标、拾接着看弹播放浮层、选集格与朱砂印按钮状态均可点。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>勾栏 · dir-3 · 安静的档案室</title>
+<style>
+:root{
+  --paper:#F7F5F0;
+  --ink:#191919;
+  --ink62:rgba(25,25,25,.62);
+  --ink45:rgba(25,25,25,.45);
+  --hair:rgba(25,25,25,.12);
+  --seal:#C22A3F;
+  --song:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+  --body:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{width:1560px;height:2340px;overflow:hidden;background:var(--paper);}
+#board{position:relative;width:1560px;height:2340px;overflow:hidden;background:var(--paper);}
+#grain{position:absolute;inset:0;z-index:60;pointer-events:none;opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* ── 板头 ─────────────────────────────── */
+#head{position:absolute;left:140px;top:92px;z-index:5;}
+#head h1{margin:0;display:inline-block;font:900 92px/1 var(--song);color:var(--ink);letter-spacing:6px;}
+.head-seal{display:inline-block;vertical-align:top;margin:16px 0 0 16px;width:44px;height:44px;
+  background:var(--seal);border-radius:5px;color:#fff;font:700 24px/44px var(--song);text-align:center;}
+.pos{margin:32px 0 0;font:700 30px/1 var(--song);color:var(--ink);letter-spacing:10px;}
+.sub{margin:18px 0 0;font:400 15px/1.6 var(--body);color:var(--ink62);letter-spacing:2px;}
+.hrule{margin:30px 0 0;width:180px;height:1px;background:rgba(25,25,25,.18);}
+#insc{position:absolute;right:64px;top:104px;writing-mode:vertical-rl;z-index:5;
+  font:400 14px/1 var(--body);color:var(--ink62);letter-spacing:8px;}
+#colo{position:absolute;left:0;right:0;bottom:44px;z-index:5;text-align:center;
+  font:400 14px var(--body);color:var(--ink62);letter-spacing:3px;}
+
+/* ── iPhone 外壳（移植 ios_frame.jsx 常量）───── */
+.ios{position:absolute;transform-origin:0 0;z-index:3;}
+.ios-wrap{display:inline-block;padding:12px;background:#000;border-radius:60px;position:relative;
+  box-shadow:0 0 0 2px #1f2937,0 20px 60px rgba(0,0,0,.3);}
+.ios-screen{position:relative;border-radius:48px;overflow:hidden;width:393px;height:852px;background:var(--paper);}
+.ios-status{position:absolute;top:0;left:0;right:0;height:54px;z-index:20;pointer-events:none;
+  display:flex;align-items:center;justify-content:space-between;padding:0 32px;
+  font:600 16px/1 var(--body);color:#000;}
+.ios-icons{display:flex;align-items:center;gap:6px;}
+.sig{display:flex;align-items:flex-end;gap:2px;height:12px;}
+.sig i{width:3px;background:currentColor;border-radius:1px;}
+.bat{width:26px;height:12px;border:1.5px solid currentColor;border-radius:3px;padding:1px;position:relative;opacity:.8;}
+.bat b{display:block;height:100%;background:currentColor;border-radius:1px;opacity:.9;}
+.bat::after{content:"";position:absolute;top:3px;right:-3px;width:2px;height:6px;background:currentColor;border-radius:0 1px 1px 0;}
+.island{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:124px;height:36px;
+  background:#000;border-radius:999px;z-index:30;}
+.ios-content{position:absolute;top:54px;left:0;right:0;bottom:34px;z-index:2;overflow:hidden;}
+.home{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:140px;height:5px;
+  border-radius:999px;z-index:10;}
+.home.l{background:rgba(0,0,0,.3);}
+.home.d{background:rgba(255,255,255,.5);}
+.bleed{position:absolute;inset:0;z-index:1;}
+.bleed img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .3s;}
+.plabel{position:absolute;z-index:4;text-align:center;font:400 15px var(--body);color:var(--ink62);letter-spacing:3px;}
+
+/* ── 机内通用：左缘竖排印文签（签名处）───── */
+.pg{position:absolute;inset:0;padding:0 24px 0 58px;}
+.navstrip{position:absolute;left:0;top:0;bottom:0;width:34px;z-index:15;
+  display:flex;flex-direction:column;align-items:center;padding-top:22px;gap:8px;}
+.nv{width:22px;height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  font:400 12px/1 var(--body);color:var(--ink62);border-radius:3px;transition:color .18s,transform .18s;}
+.nv:hover{color:var(--ink);transform:translateY(1px);}
+.nv.on{background:var(--seal);color:#fff;font:700 12px/1 var(--song);}
+.nv.on:hover{color:#fff;transform:translateY(1px);}
+.navstrip.dark .nv{color:rgba(255,255,255,.55);}
+.navstrip.dark .nv:hover{color:#fff;}
+.segstrip{position:absolute;left:34px;top:0;bottom:0;width:30px;z-index:14;
+  border-right:1px solid var(--hair);display:flex;flex-direction:column;align-items:center;padding-top:22px;gap:10px;}
+.sg{width:20px;height:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  font:400 12px/1 var(--body);color:var(--ink62);border-radius:3px;transition:color .18s,transform .18s;}
+.sg:hover{color:var(--ink);transform:translateY(1px);}
+.sg.on{background:var(--seal);color:#fff;font:700 12px/1 var(--song);}
+
+/* ── 拾 ─────────────────────────────── */
+.pick-head{margin-top:26px;font:400 12px var(--body);color:var(--ink62);letter-spacing:3px;}
+.pick-input{margin-top:16px;height:48px;border:1px solid rgba(25,25,25,.2);border-radius:6px;
+  display:flex;align-items:center;padding:0 14px;background:rgba(255,255,255,.45);}
+.pick-input .ph{font:400 13px var(--body);color:var(--ink62);letter-spacing:1px;}
+.pick-status{margin-top:14px;font:400 12px var(--mono);color:var(--ink62);}
+.pick-sec{margin-top:30px;display:flex;align-items:center;gap:12px;}
+.pick-sec span{font:400 12px var(--body);color:var(--ink62);letter-spacing:4px;}
+.pick-sec i{flex:1;height:1px;background:var(--hair);}
+.row{display:flex;align-items:center;gap:14px;margin-top:16px;cursor:pointer;}
+.vname{writing-mode:vertical-rl;height:76px;font:700 14px/1 var(--song);color:rgba(25,25,25,.85);
+  letter-spacing:3px;transition:color .18s;}
+.row-main{flex:1;display:flex;flex-direction:column;gap:9px;}
+.row .ep{font:400 12px var(--mono);color:var(--ink62);}
+.hair{position:relative;height:1px;background:var(--hair);}
+.hair i{position:absolute;left:0;top:0;height:1px;background:rgba(25,25,25,.75);transition:background .18s;}
+.row:hover .vname{color:var(--ink);}
+.row:hover .hair i{background:var(--ink);}
+.pct{width:36px;text-align:right;font:400 12px var(--mono);color:var(--ink62);}
+.pick-foot{position:absolute;left:58px;right:24px;bottom:14px;font:400 12px var(--mono);color:var(--ink62);}
+
+/* ── 坊（黑）─────────────────────────── */
+.scrim{position:absolute;inset:0;
+  background:linear-gradient(90deg,rgba(10,10,10,.42),transparent 26%),
+             linear-gradient(180deg,rgba(10,10,10,.3),transparent 20%,transparent 52%,rgba(10,10,10,.66));}
+.ios-screen.paused .bleed img{filter:brightness(.68);}
+.fang-name{position:absolute;right:26px;top:96px;writing-mode:vertical-rl;
+  font:900 26px/1 var(--song);color:#fff;letter-spacing:10px;text-shadow:0 2px 14px rgba(0,0,0,.5);}
+.fang-dan{position:absolute;right:64px;top:58%;font:400 12px var(--body);color:rgba(255,255,255,.68);
+  letter-spacing:1px;text-shadow:0 1px 10px rgba(0,0,0,.8);}
+.fang-meta{position:absolute;left:58px;bottom:72px;font:400 12px var(--body);color:rgba(255,255,255,.78);letter-spacing:1px;}
+.fang-hair{position:absolute;left:58px;right:24px;bottom:54px;height:1px;background:rgba(255,255,255,.26);}
+.fang-hair i{position:absolute;left:0;top:0;height:1px;background:rgba(255,255,255,.92);}
+.pause-badge{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:64px;height:64px;
+  border:1.5px solid rgba(255,255,255,.92);border-radius:50%;background:rgba(0,0,0,.35);
+  display:none;align-items:center;justify-content:center;gap:7px;}
+.ios-screen.paused .pause-badge{display:flex;}
+.pause-badge i{width:4px;height:20px;background:#fff;border-radius:1px;}
+
+/* ── 映（黑）─────────────────────────── */
+.ying-head{margin-top:24px;font:400 12px var(--body);color:rgba(255,255,255,.55);letter-spacing:3px;}
+.ying-card{margin-top:30px;display:flex;gap:14px;align-items:stretch;cursor:pointer;
+  border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:14px;background:rgba(255,255,255,.03);
+  transition:border-color .18s;}
+.ying-card:hover{border-color:rgba(255,255,255,.3);}
+.ying-card img{width:100px;height:134px;object-fit:cover;border-radius:3px;display:block;}
+.vname-w{writing-mode:vertical-rl;font:700 17px/1 var(--song);color:#fff;letter-spacing:6px;}
+.yc-main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;}
+.yc-ep{font:400 12px var(--mono);color:rgba(255,255,255,.7);}
+.hair-w{position:relative;height:1px;background:rgba(255,255,255,.2);}
+.hair-w i{position:absolute;left:0;top:0;height:1px;background:rgba(255,255,255,.9);}
+.yc-sub{font:400 12px var(--body);color:rgba(255,255,255,.58);}
+.ying-sec{margin-top:34px;font:400 12px var(--body);color:rgba(255,255,255,.5);letter-spacing:4px;}
+.ying-line{margin-top:4px;padding:12px 0;font:400 12px var(--mono);color:rgba(255,255,255,.62);
+  cursor:pointer;transition:color .18s;border-bottom:1px solid rgba(255,255,255,.08);}
+.ying-line:hover{color:rgba(255,255,255,.88);}
+
+/* ── 藏 ─────────────────────────────── */
+.pg.cang{padding-left:80px;}
+.shelf-row{display:flex;gap:14px;padding-bottom:12px;border-bottom:1px solid var(--hair);margin-bottom:14px;}
+.cell{flex:1;min-width:0;cursor:pointer;}
+.cell img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:2px;display:block;transition:opacity .18s;}
+.cell:hover img{opacity:.8;}
+.cap{margin-top:7px;font:400 12px var(--mono);color:var(--ink62);white-space:nowrap;}
+.cang-empty{position:absolute;left:80px;right:18px;top:140px;text-align:center;
+  font:400 13px var(--body);color:var(--ink62);letter-spacing:3px;}
+.cang-foot{position:absolute;left:80px;bottom:14px;font:400 12px var(--mono);color:var(--ink62);}
+
+/* ── 场 ─────────────────────────────── */
+.chang-hero{display:flex;gap:18px;align-items:flex-start;margin-top:40px;}
+.chang-hero img{width:192px;height:256px;object-fit:cover;border-radius:3px;display:block;cursor:pointer;transition:opacity .18s;}
+.chang-hero img:hover{opacity:.85;}
+.chang-name{writing-mode:vertical-rl;height:256px;font:900 30px/1 var(--song);color:var(--ink);letter-spacing:12px;}
+.chang-meta{margin-top:20px;font:400 12px var(--body);color:var(--ink62);letter-spacing:2px;}
+.chang-rail{margin-top:26px;display:flex;gap:14px;}
+.chang-rail img{flex:none;width:118px;height:158px;object-fit:cover;border-radius:2px;display:block;cursor:pointer;transition:opacity .18s;}
+.chang-rail img:hover{opacity:.8;}
+.chang-search{position:absolute;left:58px;bottom:16px;font:400 12px var(--mono);color:var(--ink62);
+  letter-spacing:1px;cursor:pointer;transition:color .18s;}
+.chang-search:hover{color:var(--ink);}
+
+/* ── 浮层 ───────────────────────────── */
+.ov{position:absolute;inset:0;z-index:25;overflow:hidden;}
+.dov{background:var(--paper);}
+.pov{background:#0A0A0A;display:flex;align-items:center;justify-content:center;}
+.ov-close{position:absolute;top:12px;right:16px;z-index:5;font:400 12px var(--body);color:var(--ink62);
+  letter-spacing:2px;cursor:pointer;transition:color .18s;}
+.ov-close:hover{color:var(--ink);}
+.ov-close.w{color:rgba(255,255,255,.62);}
+.ov-close.w:hover{color:#fff;}
+.d-head{height:150px;}
+.d-head img{width:100%;height:100%;object-fit:cover;object-position:60% 16%;display:block;}
+.d-top{display:flex;gap:16px;margin:14px 20px 0 24px;}
+.d-name{writing-mode:vertical-rl;height:112px;font:900 22px/1 var(--song);color:var(--ink);letter-spacing:6px;}
+.d-stats{padding-top:4px;font:400 12px/2.1 var(--mono);color:var(--ink62);}
+.d-tags{margin:10px 20px 0 24px;display:flex;gap:8px;}
+.d-tags span{border:1px solid rgba(25,25,25,.3);border-radius:999px;padding:3px 12px;font:400 12px var(--body);color:var(--ink);}
+.d-desc{margin:12px 24px 0 0;font:400 12px/1.8 var(--body);color:var(--ink62);}
+.d-sec{margin:16px 0 8px 24px;font:400 12px var(--body);color:var(--ink62);letter-spacing:3px;}
+.d-eps{margin:0 20px 0 24px;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;}
+.d-eps span{height:30px;border:1px solid var(--hair);border-radius:3px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font:400 12px var(--mono);color:var(--ink62);transition:all .18s;}
+.d-eps span:hover{border-color:rgba(25,25,25,.45);color:var(--ink);}
+.d-eps span.on{background:var(--seal);border-color:var(--seal);color:#fff;}
+.d-actors{margin:16px 0 0 24px;display:flex;gap:20px;}
+.actor{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.actor img{width:34px;height:34px;border-radius:50%;object-fit:cover;display:block;}
+.actor span{font:400 12px var(--body);color:var(--ink62);}
+.d-dl{margin:18px 0 0 24px;display:flex;align-items:center;gap:12px;cursor:pointer;}
+.seal-dl{width:52px;height:52px;background:var(--seal);border-radius:5px;color:#fff;
+  font:700 26px/52px var(--song);text-align:center;transition:transform .18s;}
+.d-dl:hover .seal-dl{transform:translateY(-2px);}
+.d-dl-txt{font:400 12px var(--body);color:var(--ink62);letter-spacing:2px;}
+.play-box{display:flex;flex-direction:column;align-items:center;gap:14px;}
+.play-box img{width:120px;height:160px;object-fit:cover;border-radius:3px;}
+.play-name{writing-mode:vertical-rl;height:118px;font:700 18px/1 var(--song);color:#fff;letter-spacing:6px;}
+.play-ep{font:400 12px var(--mono);color:rgba(255,255,255,.7);}
+.hair-w.wide{width:160px;}
+.play-tag{font:400 12px var(--body);color:rgba(255,255,255,.55);letter-spacing:2px;}
+</style>
+</head>
+<body>
+<div id="board">
+  <header id="head">
+    <h1>勾栏</h1><span class="head-seal">勾</span>
+    <p class="pos">界面让位给戏</p>
+    <p class="sub">六屏 · 拾 坊 映 藏 场 剧详情 —— 一台一物，余皆留白</p>
+    <div class="hrule"></div>
+  </header>
+  <div id="insc">安静的档案室 · dir-3 —— 空＝构图，内容＝唯一的颜色</div>
+  <div id="colo">勾栏 · 安静的档案室 —— 留白即节奏 · 朱砂只作印与选中一点</div>
+  <div id="grain"></div>
+</div>
+<script>
+"use strict";
+var S='img/_staging/';
+var D={
+  yuchai:{n:'玉钗归汉',img:'img/cover01.jpg'},
+  xuerong:{n:'雪融街口',img:S+'rain5.jpg'},
+  yexz:{n:'夜行者',img:S+'shadow7.jpg'},
+  changan:{n:'长安第三夜',img:S+'portrait13.jpg'},
+  huanban:{n:'换班夫人',img:S+'tear30.jpg'},
+  chunshan:{n:'春山围堰',img:S+'stage24.jpg'},
+  moxin:{n:'莫信锦书',img:S+'veil36.jpg'},
+  qishier:{n:'七十二小时',img:S+'glare32.jpg'}
+};
+var PAPER='#F7F5F0',BLACK='#0A0A0A';
+var TABS=[['pick','拾'],['fang','坊'],['ying','映'],['cang','藏'],['chang','场']];
+
+function navHTML(page,dark){
+  return '<div class="navstrip'+(dark?' dark':'')+'">'+TABS.map(function(t){
+    return '<span class="nv'+(t[0]===page?' on':'')+'" data-page="'+t[0]+'">'+t[1]+'</span>';
+  }).join('')+'</div>';
+}
+function rowHTML(id,ep,pct){
+  return '<div class="row" data-play="'+id+'" data-ep="'+ep+'" data-pct="'+pct+'">'+
+    '<div class="vname">'+D[id].n+'</div>'+
+    '<div class="row-main"><div class="ep mono">'+ep+'</div>'+
+    '<div class="hair"><i style="width:'+pct+'%"></i></div></div>'+
+    '<div class="pct mono">'+pct+'%</div></div>';
+}
+function cellHTML(id,cap){
+  return '<div class="cell" data-detail="'+id+'"><img src="'+D[id].img+'" alt="">'+
+    '<div class="cap">'+cap+'</div></div>';
+}
+function shelfRow(a,b){return '<div class="shelf-row">'+cellHTML(a[0],a[1])+cellHTML(b[0],b[1])+'</div>';}
+
+var PAGES={
+  pick:function(){return{bg:PAPER,dark:false,bleed:'',body:navHTML('pick')+
+    '<div class="pg">'+
+    '<div class="pick-head">拾 · paste 即存</div>'+
+    '<div class="pick-input"><span class="ph">粘贴分享链接</span></div>'+
+    '<div class="pick-status">dyjx 原画 · 今日 9/15</div>'+
+    '<div class="pick-sec"><span>接着看</span><i></i></div>'+
+    rowHTML('xuerong','EP12 · 全82集',68)+
+    rowHTML('yexz','EP24 · 全24集',95)+
+    rowHTML('changan','EP11 · 全40集',30)+
+    '<div class="pick-foot">容器 12.4 GB</div>'+
+    '</div>'};},
+  fang:function(){return{bg:BLACK,dark:true,
+    bleed:'<img src="'+D.yuchai.img+'" alt=""><div class="scrim"></div>',
+    body:navHTML('fang',true)+
+    '<div class="pg">'+
+    '<div class="fang-name">玉钗归汉</div>'+
+    '<div class="fang-dan">这集反转绝了</div>'+
+    '<div class="fang-meta">第3集 · 全96集</div>'+
+    '<div class="fang-hair"><i style="width:42%"></i></div>'+
+    '<div class="pause-badge"><i></i><i></i></div>'+
+    '</div>'};},
+  ying:function(){return{bg:BLACK,dark:true,bleed:'',body:navHTML('ying',true)+
+    '<div class="pg">'+
+    '<div class="ying-head">映 · 放映厅</div>'+
+    '<div class="ying-card" data-detail="yexz">'+
+      '<img src="'+D.yexz.img+'" alt="">'+
+      '<div class="vname-w">夜行者</div>'+
+      '<div class="yc-main"><div class="yc-ep">EP24 · 95%</div>'+
+      '<div class="hair-w"><i style="width:95%"></i></div>'+
+      '<div class="yc-sub">全24集 · 已存本机</div></div>'+
+    '</div>'+
+    '<div class="ying-sec">最近</div>'+
+    '<div class="ying-line" data-detail="xuerong">雪融街口 · EP12 · 68%</div>'+
+    '<div class="ying-line" data-detail="changan">长安第三夜 · EP11 · 30%</div>'+
+    '</div>'};},
+  cang:function(){
+    var segs=['影','音','藏','画','私'];
+    return{bg:PAPER,dark:false,bleed:'',body:navHTML('cang')+
+    '<div class="segstrip">'+segs.map(function(c,i){
+      return '<span class="sg'+(i===0?' on':'')+'" data-seg="'+c+'">'+c+'</span>';}).join('')+'</div>'+
+    '<div class="pg cang">'+
+    '<div class="shelf">'+
+      shelfRow(['yexz','594 MB · 1080P'],['changan','1.2 GB · 1080P'])+
+      shelfRow(['yuchai','2.4 GB · 1080P'],['huanban','812 MB · 720P'])+
+      shelfRow(['moxin','2.9 GB · 1080P'],['chunshan','3.4 GB · 720P'])+
+    '</div>'+
+    '<div class="cang-empty" hidden>此段暂空 · 待入库</div>'+
+    '<div class="cang-foot">藏 · 八十二部</div>'+
+    '</div>'};},
+  chang:function(){return{bg:PAPER,dark:false,bleed:'',body:navHTML('chang')+
+    '<div class="pg">'+
+    '<div class="chang-hero"><img src="'+D.yuchai.img+'" alt="" data-detail="yuchai">'+
+    '<div class="chang-name">玉钗归汉</div></div>'+
+    '<div class="chang-meta">古装 · 复仇 · 96集全</div>'+
+    '<div class="chang-rail">'+
+      '<img src="'+D.xuerong.img+'" alt="" data-detail="xuerong">'+
+      '<img src="'+D.changan.img+'" alt="" data-detail="changan">'+
+      '<img src="'+D.qishier.img+'" alt="" data-detail="qishier">'+
+    '</div>'+
+    '<div class="chang-search">search · 猜词</div>'+
+    '</div>'};}
+};
+
+function detailHTML(){
+  var eps='';
+  for(var i=1;i<=18;i++){eps+='<span class="'+(i===3?'on':'')+'" data-ep>'+String(i).padStart(2,'0')+'</span>';}
+  return '<div class="ov dov">'+
+    '<div class="ov-close" data-close>close</div>'+
+    '<div class="d-head"><img src="'+D.yuchai.img+'" alt=""></div>'+
+    '<div class="d-top"><div class="d-name">玉钗归汉</div>'+
+    '<div class="d-stats"><div>评分 8.9</div><div>热度 1.5亿</div><div>全96集</div></div></div>'+
+    '<div class="d-tags"><span>古装</span><span>复仇</span></div>'+
+    '<div class="d-desc">洛水畔，她以钗为信、以恨为灯。<br>九十六集，一场故国旧梦缓缓合拢。</div>'+
+    '<div class="d-sec">选集 · 卷一</div>'+
+    '<div class="d-eps">'+eps+'</div>'+
+    '<div class="d-actors">'+
+      '<div class="actor"><img src="'+S+'umbrel28.jpg" alt="" style="object-position:42% 38%"><span>苏晚棠</span></div>'+
+      '<div class="actor"><img src="'+S+'umbrel28.jpg" alt="" style="object-position:60% 38%"><span>陆惊鸿</span></div>'+
+    '</div>'+
+    '<div class="d-dl" data-dl><div class="seal-dl">藏</div><span class="d-dl-txt">整剧下载 · 96集</span></div>'+
+    '</div>';
+}
+function playHTML(id,ep,pct){
+  return '<div class="ov pov">'+
+    '<div class="ov-close w" data-close>close</div>'+
+    '<div class="play-box"><img src="'+D[id].img+'" alt="">'+
+    '<div class="play-name">'+D[id].n+'</div>'+
+    '<div class="play-ep">'+ep+' · '+pct+'%</div>'+
+    '<div class="hair-w wide"><i style="width:'+pct+'%"></i></div>'+
+    '<div class="play-tag">正在播放 · 本机已存</div></div></div>';
+}
+
+var PHONES=[
+  {x:140, y:400, s:0.88,  page:'pick', label:'拾 · 入匣'},
+  {x:596, y:455, s:0.88,  page:'fang', label:'坊 · 开演'},
+  {x:1053,y:415, s:0.88,  page:'ying', label:'映 · 续播'},
+  {x:140, y:1265,s:0.88,  page:'cang', label:'藏 · 上架'},
+  {x:569, y:1290,s:1.012, page:'chang',label:'场 · 献映'},
+  {x:1053,y:1320,s:0.88,  page:'chang',label:'剧详情 · 玉钗归汉',overlay:'detail'}
+];
+
+function buildPhone(cfg){
+  var board=document.getElementById('board');
+  var el=document.createElement('div');
+  el.className='ios';
+  el.style.left=cfg.x+'px';el.style.top=cfg.y+'px';
+  el.style.transform='scale('+cfg.s+')';
+  el.innerHTML=
+    '<div class="ios-wrap"><div class="ios-screen">'+
+      '<div class="bleed"></div>'+
+      '<div class="ios-status"><span>9:41</span><div class="ios-icons">'+
+        '<div class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:11px"></i></div>'+
+        '<svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 11.5a1 1 0 100-2 1 1 0 000 2z" fill="currentColor"/><path d="M3 7.5a7 7 0 0110 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/><path d="M1 4.5a11 11 0 0114 0" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="0.7"/></svg>'+
+        '<div class="bat"><b style="width:85%"></b></div>'+
+      '</div></div>'+
+      '<div class="island"></div>'+
+      '<div class="ios-content"></div>'+
+      '<div class="home l"></div>'+
+    '</div></div>';
+  board.appendChild(el);
+  var lab=document.createElement('div');
+  lab.className='plabel';
+  lab.style.left=cfg.x+'px';
+  lab.style.top=(cfg.y+876*cfg.s+14)+'px';
+  lab.style.width=(417*cfg.s)+'px';
+  lab.textContent=cfg.label;
+  board.appendChild(lab);
+
+  var ph={
+    cfg:cfg, screen:el.querySelector('.ios-screen'),
+    bleedEl:el.querySelector('.bleed'), contentEl:el.querySelector('.ios-content'),
+    statusEl:el.querySelector('.ios-status'), homeEl:el.querySelector('.home'),
+    st:{page:cfg.page,paused:false,overlay:cfg.overlay||null}
+  };
+  render(ph);
+
+  ph.contentEl.addEventListener('click',function(e){
+    var t=e.target.closest('[data-page],[data-seg],[data-detail],[data-play],[data-close],[data-dl],[data-ep]');
+    if(!t)return;
+    if(t.dataset.page){ph.st.page=t.dataset.page;ph.st.overlay=null;render(ph);}
+    else if(t.dataset.seg){
+      ph.contentEl.querySelectorAll('.sg').forEach(function(s){s.classList.toggle('on',s===t);});
+      var empty=t.dataset.seg!=='影';
+      ph.contentEl.querySelector('.shelf').hidden=empty;
+      ph.contentEl.querySelector('.cang-empty').hidden=!empty;
+    }
+    else if(t.hasAttribute('data-detail')){ph.st.overlay='detail';render(ph);}
+    else if(t.hasAttribute('data-play')){
+      ph.st.overlay='play';ph.st.playId=t.dataset.play;ph.st.playEp=t.dataset.ep;ph.st.playPct=t.dataset.pct;render(ph);
+    }
+    else if(t.hasAttribute('data-close')){ph.st.overlay=null;render(ph);}
+    else if(t.hasAttribute('data-dl')){t.querySelector('.d-dl-txt').textContent='已入册 · 拾中查收';}
+    else if(t.hasAttribute('data-ep')){
+      ph.contentEl.querySelectorAll('.d-eps span').forEach(function(s){s.classList.toggle('on',s===t);});
+    }
+  });
+  ph.contentEl.addEventListener('dblclick',function(e){
+    if(ph.st.page!=='fang'||ph.st.overlay)return;
+    if(e.target.closest('.navstrip'))return;
+    ph.st.paused=!ph.st.paused;
+    ph.screen.classList.toggle('paused',ph.st.paused);
+  });
+  return ph;
+}
+
+function render(ph){
+  var r=PAGES[ph.st.page]();
+  ph.screen.style.background=r.bg;
+  ph.bleedEl.innerHTML=r.bleed;
+  ph.contentEl.innerHTML=r.body;
+  ph.statusEl.style.color=r.dark?'#fff':'#000';
+  ph.homeEl.className='home '+(r.dark?'d':'l');
+  ph.screen.classList.toggle('paused',ph.st.page==='fang'&&ph.st.paused);
+  if(ph.st.overlay==='detail'){ph.contentEl.insertAdjacentHTML('beforeend',detailHTML());}
+  else if(ph.st.overlay==='play'){ph.contentEl.insertAdjacentHTML('beforeend',playHTML(ph.st.playId,ph.st.playEp,ph.st.playPct));}
+}
+
+PHONES.forEach(buildPhone);
+</script>
+</body>
+</html>

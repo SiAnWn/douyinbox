@@ -1,10 +1,31 @@
 import SwiftUI
 
-// v1.10.195 全盒 accent 换装: 橙语言 → 绛红（用户钦点绛红绒幕同系）。
-// 主 accent 取绒幕光晕色 C22A3F（深底可读）；大卡渐变沿用投币口 A32436→4A0D18 同谱。
-// 排行榜金银铜 numeralColor 是奖牌语义，独立保留不入库。
+// v1.10.210 UI 换皮第一步(dir-1 民国戏单定稿 · UI-REDESIGN-HANDOFF.md §1/§2): 色 token 全量换装。
+// 语法铁律: 朱砂只答「今日演码/选中/追看」; 描金只给策展位与线脚; 其余全纸墨。
+// 旧映射零改动自动换谱: HgAcc.c→cin · HgAcc.deep→ink · HgAcc.dark→#14221C。
+// 排行榜金银铜奖牌语义独立保留不入库。
+enum HgTok {
+    static let paper  = Color(red: 0xEF / 255.0, green: 0xE6 / 255.0, blue: 0xD0 / 255.0)   // 宣纸奶白: 全 App 底
+    static let paper2 = Color(red: 0xF5 / 255.0, green: 0xEE / 255.0, blue: 0xDC / 255.0)   // 卡片底(描边盒/数据格)
+    static let ink    = Color(red: 0x1E / 255.0, green: 0x3A / 255.0, blue: 0x34 / 255.0)   // 深墨绿: 主文字/tab 栏底/块面/选中段签底
+    static let ink55  = ink.opacity(0.55)   // 次级文字
+    static let ink15  = ink.opacity(0.15)   // 进度轨与发丝线
+    static let cin    = Color(red: 0xA6 / 255.0, green: 0x32 / 255.0, blue: 0x3C / 255.0)   // 朱砂: 选中/进度填充/今日演码格/主按钮/解析钮
+    static let gold   = Color(red: 0xC9 / 255.0, green: 0xA2 / 255.0, blue: 0x5C / 255.0)   // 描金: 策展位边框/tab 栏顶线/「更新」角标底/≥90% 进度
+}
+
 enum HgAcc {
-    static let c = Color(red: 194.0 / 255.0, green: 42.0 / 255.0, blue: 63.0 / 255.0)      // 主 accent: 文本/徽标/按钮/选中态
-    static let deep = Color(red: 163.0 / 255.0, green: 36.0 / 255.0, blue: 54.0 / 255.0)   // 绛红: 渐变顶色/实心胶囊
-    static let dark = Color(red: 74.0 / 255.0, green: 13.0 / 255.0, blue: 24.0 / 255.0)    // 最暗绛红: 渐变底色
+    static let c = HgTok.cin        // 主 accent: 文本/徽标/按钮/选中态
+    static let deep = HgTok.ink     // 渐变顶色/实心胶囊
+    static let dark = Color(red: 0x14 / 255.0, green: 0x22 / 255.0, blue: 0x1C / 255.0)   // 最暗墨绿: 渐变底色
+}
+
+// 字体 token(交接书 §2): 标题/剧名/印章＝宋体重; 数字＝等宽; 正文 PingFang 系统默认。
+// 宋体: iOS 自带 Songti SC 恒在; 重字重由调用点 .bold()/.fontWeight 加(家族含 Bold 面)。
+// 等宽: SF Mono(design .monospaced), 集号/热度/百分比/大小一律走它。
+enum HgFont {
+    static func song(_ size: CGFloat) -> Font { .custom("Songti SC", size: size) }
+    static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight, design: .monospaced)
+    }
 }

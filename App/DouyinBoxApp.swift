@@ -319,6 +319,8 @@ struct RootView: View {
                 .tabItem { Label("场", systemImage: "ticket") }.tag(Tab.theater)
                 .badge(app.subsBadge)
         }
+        .tint(HgTok.cin)            // v1.10.210 dir-1: 选中态朱砂(原生 tab 栏过渡; ink 底自定义栏在第二步)
+        .background(HgTok.paper)    // 宣纸底(透明屏透出; 各屏系统底 ③ 起逐屏换 paper)
         .fullScreenCover(item: $app.coverVideo) { v in
             // v1.10.107 剧里点进去也有弹幕: 视频文件所在文件夹即剧目录, 顺手加载弹幕.json
             InlinePlayer(video: v, dmDir: v.url.deletingLastPathComponent()).environmentObject(app)
