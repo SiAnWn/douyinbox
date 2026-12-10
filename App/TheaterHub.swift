@@ -184,10 +184,9 @@ struct Poster2: View {
                 AsyncImage(url: URL(string: url)) { $0.resizable().scaledToFill() }
                     placeholder: { Color.gray.opacity(0.16) }
             }
-            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .clipShape(Rectangle())   // v1.10.215 dir-1: 直角+ink 描边(戏单语汇, radius 参退役)
             .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
+                Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5)
             }
     }
 }
@@ -233,13 +232,8 @@ struct HRail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(title).font(.system(size: 16, weight: .heavy))
-                if let s = sub, !s.isEmpty {
-                    Text(s).font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 14)
+            HgRailHead(title: title, right: sub ?? "")   // v1.10.215 dir-1: 菱形点+宋体粗+gold 发丝+右灰小字
+                .padding(.horizontal, 14)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 10) {
                     ForEach(Array(items.enumerated()), id: \.offset) { i, c in
@@ -254,15 +248,16 @@ struct HRail: View {
                                     .overlay(alignment: .bottomTrailing) {
                                         if !c.sub.isEmpty {
                                             Text(c.sub)
-                                                .font(.system(size: 9, weight: .semibold))
-                                                .foregroundStyle(.white)
+                                                .font(HgFont.mono(9, weight: .semibold))
+                                                .foregroundStyle(HgTok.paper)
                                                 .padding(.horizontal, 5).padding(.vertical, 2)
-                                                .background(Color.black.opacity(0.5), in: Capsule())
+                                                .background(HgTok.ink.opacity(0.85))
                                                 .padding(5)
                                         }
                                     }
                                 Text(c.title)
                                     .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(HgTok.ink)
                                     .lineLimit(1)
                                     .frame(width: 104, alignment: .leading)
                             }
@@ -1482,80 +1477,48 @@ private struct HeroCarousel: View {
         TabView(selection: $idx) {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, s in
                 Button { nav.go(HgWant(sid: s.id, title: s.title, zid: "hero" + s.id), "hero " + s.id) } label: {
-                    ZStack {
-                        // 圆角底垫(v1.10.49 升级到 20 continuous 苹果标准圆)
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(LinearGradient(colors: [Color(white: 0.20), Color(white: 0.08)],
-                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                    // v1.10.215 dir-1: 满幅+ink 渐变 scrim+宋体纸色剧名+cin「今夜开演」胶囊(交接书 §4 场 hero)
+                    ZStack(alignment: .bottomLeading) {
                         AsyncImage(url: URL(string: s.coverUrl)) {
                             $0.resizable().scaledToFill()
-                                .blur(radius: 40)
-                                .overlay(Color.black.opacity(0.38))
-                                .overlay(
-                                    LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.35)],
-                                                   startPoint: .top, endPoint: .bottom)
-                                )
                         } placeholder: {
-                            LinearGradient(colors: [Color.gray.opacity(0.35), Color.gray.opacity(0.1)],
-                                           startPoint: .top, endPoint: .bottom)
+                            HgTok.ink
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .mask(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        HStack(alignment: .top, spacing: 12) {
-                            AsyncImage(url: URL(string: s.coverUrl)) {
-                                $0.resizable().scaledToFill()
-                            } placeholder: { Color.gray.opacity(0.25) }
-                            .frame(width: 112, height: 160)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10)
-                                .stroke(.white.opacity(0.25), lineWidth: 1))
-                            .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
-                            .overlay(alignment: .bottom) {
-                                // iDuanJu 同款: 海报底部"全N集"黑透胶囊
-                                if s.episodeCount > 0 {
-                                    Text("全" + String(s.episodeCount) + "集")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 8).padding(.vertical, 3)
-                                        .background(Capsule().fill(.black.opacity(0.55)))
-                                        .padding(.bottom, 6)
-                                }
-                            }
+                        .clipped()
+                        LinearGradient(stops: [
+                            .init(color: Color.clear, location: 0.35),
+                            .init(color: Color.black.opacity(0.45), location: 0.62),
+                            .init(color: HgTok.ink.opacity(0.88), location: 1.0),
+                        ], startPoint: .top, endPoint: .bottom)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(s.title)
+                                .font(HgFont.song(20)).bold()
+                                .foregroundStyle(HgTok.paper)
+                                .lineLimit(2)
+                                .shadow(color: HgTok.ink.opacity(0.6), radius: 0, x: 2, y: 2)
                             let meta = (s.category.isEmpty ? "" : s.category + " · ") +
                                        (s.episodeCount > 0 ? "全" + String(s.episodeCount) + "集" : "红果热映")
-                            VStack(alignment: .leading, spacing: 7) {
-                                Text("红果短剧")
-                                    .font(.system(size: 9, weight: .semibold))
-                                    .foregroundStyle(HgAcc.c)
-                                    .padding(.horizontal, 6).padding(.vertical, 2)
-                                    .background(Capsule().fill(HgAcc.c.opacity(0.16)))
-                                Text(s.title)
-                                    .font(.system(size: 17, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .lineLimit(2)
-                                Text(meta)
-                                    .font(.caption).foregroundStyle(.white.opacity(0.8))
-                                if !s.description.isEmpty {
-                                    Text(s.description)
-                                        .font(.caption).foregroundStyle(.white.opacity(0.7))
-                                        .lineLimit(2).lineSpacing(2)
-                                }
-                                Spacer(minLength: 16)
-                                Text("▶  立即观看")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 14).padding(.vertical, 6)
-                                    .background(Capsule().fill(HgAcc.c))
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: 172, alignment: .topLeading)
+                            Text(meta)
+                                .font(HgFont.mono(10))
+                                .foregroundStyle(HgTok.paper.opacity(0.85))
+                                .lineLimit(1)
                         }
-                        .padding(14)
-                     }
-                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                 }
-                 .buttonStyle(.plain)
-                 .tag(i)
-                 .hgZoomSrc("hero" + s.id)
+                        .padding(.horizontal, 14).padding(.bottom, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        Text("今夜开演 ›")
+                            .font(HgFont.song(11)).bold()
+                            .foregroundStyle(HgTok.paper)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(HgTok.cin)
+                            .padding(12)
+                    }
+                }
+                .buttonStyle(.plain)
+                .tag(i)
+                .hgZoomSrc("hero" + s.id)
              }
          }
          .tabViewStyle(.page(indexDisplayMode: .never))
@@ -1565,17 +1528,16 @@ private struct HeroCarousel: View {
          // selection 变, 黑透底白字在亮卡片上也立得住
          .overlay(alignment: .bottomTrailing) {
              Text("\(idx + 1)/\(rows.count)")
-                 .font(.system(size: 12, weight: .semibold, design: .rounded))
-                 .monospacedDigit()
-                 .foregroundStyle(.white)
-                 .padding(.horizontal, 9).padding(.vertical, 5)
-                 .background(Capsule().fill(Color.black.opacity(0.38)))
+                 .font(HgFont.mono(11, weight: .semibold))
+                 .foregroundStyle(HgTok.paper)
+                 .padding(.horizontal, 8).padding(.vertical, 4)
+                 .background(HgTok.ink.opacity(0.7))
                  .padding(.trailing, 12)
                  .padding(.bottom, 10)
          }
         // v1.10.49 铁证修法: 页内 clipShape 连吃三版瘪(45/46/48), 改剪 TabView 容器本体
         // ——轮播整体一个圆角模具, 页面在模具里滑动, 想不圆都难
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .clipShape(Rectangle())   // v1.10.215 dir-1: 满幅直角(戏单语汇)
     }
 }
 private struct DiscoverTab: View {
@@ -2492,11 +2454,9 @@ struct TheaterDetailView: View {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 13, weight: .bold)).opacity(0.7)
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(HgTok.paper)
                         .padding(.horizontal, 16).padding(.vertical, 12)
-                        .background(LinearGradient(colors: [HgAcc.c, HgAcc.deep],
-                                                   startPoint: .leading, endPoint: .trailing))
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(HgTok.cin)   // v1.10.215 dir-1: 朱砂直角块(继续观看)
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 16)
@@ -2538,7 +2498,7 @@ struct TheaterDetailView: View {
                 .init(color: Color.clear, location: 0.22),
                 .init(color: Color.black.opacity(0.45), location: 0.55),
                 .init(color: Color.black.opacity(0.12), location: 0.70),
-                .init(color: Color(UIColor.systemBackground), location: 1.0),
+                .init(color: HgTok.paper, location: 1.0),   // v1.10.215 dir-1: 尾部化进宣纸
             ]), startPoint: .top, endPoint: .bottom)
         }
         .frame(height: 300)
@@ -2551,15 +2511,15 @@ struct TheaterDetailView: View {
             AsyncImage(url: URL(string: sv.coverUrl)) { $0.resizable().scaledToFill() }
                 placeholder: { Color.gray.opacity(0.3) }
                 .frame(width: 116, height: 155)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(Rectangle())   // v1.10.215 dir-1: 直角+ink 描边
+                .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
                 .overlay(alignment: .bottomTrailing) {
                     if sv.episodeCount > 0 {
                         Text("全\(sv.episodeCount)集")
-                            .font(.system(size: 10, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .font(HgFont.mono(10, weight: .semibold))
+                            .foregroundStyle(HgTok.paper)
                             .padding(.horizontal, 6).padding(.vertical, 3)
-                            .background(Capsule().fill(Color.black.opacity(0.55)))
+                            .background(HgTok.ink.opacity(0.85))
                             .padding(6)
                     }
                 }
@@ -2567,25 +2527,36 @@ struct TheaterDetailView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("红果短剧")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(HgTok.gold)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Capsule().fill(HgAcc.c))
+                    .background(HgTok.ink.opacity(0.72))   // v1.10.215 dir-1: kind 胶囊 ink72 底 gold 字
                 Text(sv.title)
-                    .font(.system(size: 22, weight: .heavy))
-                    .foregroundStyle(.primary)
+                    .font(HgFont.song(22)).bold()
+                    .foregroundStyle(HgTok.cin)
+                    .shadow(color: HgTok.ink.opacity(0.45), radius: 0, x: 2, y: 2)   // 墨绿错影 2px
                     .lineLimit(2)
                 Text(Self.heroMeta(sv))
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
+                    .font(HgFont.mono(11))
+                    .foregroundStyle(HgTok.ink55)
                     .lineLimit(2)
-                // v1.10.77 用户嫌数据大横条扎眼: statsRow 退役, 数字折成标题下一行小灰字
+                // v1.10.215 dir-1: 三格数据(ink 边 paper2 底等宽, 热度格朱砂)
                 let cells = statsCells()
                 if !cells.isEmpty {
-                    Text(cells.map { "\($0.0) \($0.1)" }.joined(separator: "  ·  "))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    HStack(spacing: 8) {
+                        ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                            VStack(spacing: 2) {
+                                Text(cell.0).font(HgFont.mono(14, weight: .bold))
+                                    .foregroundStyle(cell.1.contains("热度") ? HgTok.cin : HgTok.ink)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                                Text(cell.1).font(.system(size: 9))
+                                    .foregroundStyle(HgTok.ink55).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(HgTok.paper2)
+                            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1))
+                        }
+                    }
                 }
             }
             .padding(.top, 26)
@@ -2655,8 +2626,9 @@ struct TheaterDetailView: View {
                     ForEach(tags.prefix(10), id: \.self) { t in
                         Text(t).font(.system(size: 12))
                             .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(Capsule().fill(Color.primary.opacity(0.07)))
-                            .foregroundStyle(.secondary)
+                            .background(Capsule().fill(HgTok.paper2))   // v1.10.215 dir-1: dtags ink 描边胶囊
+                            .overlay(Capsule().strokeBorder(HgTok.ink.opacity(0.55), lineWidth: 1))
+                            .foregroundStyle(HgTok.ink)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -2669,6 +2641,7 @@ struct TheaterDetailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(text)
                     .font(.callout)
+                    .foregroundStyle(HgTok.ink)   // v1.10.215 dir-1: 简介 ink
                     .lineSpacing(4)
                     .lineLimit(introOpen ? nil : 2)
                     .textSelection(.enabled)
@@ -2677,6 +2650,7 @@ struct TheaterDetailView: View {
                         withAnimation(.easeOut(duration: 0.2)) { introOpen.toggle() }
                     }
                     .font(.subheadline.weight(.medium))
+                    .foregroundStyle(HgTok.cin)
                 }
             }
             .padding(.horizontal, 16)
@@ -2690,13 +2664,12 @@ struct TheaterDetailView: View {
                 app.selection = .pick
                 dismiss()
             } label: {
-                Label("整剧下载 \(sv.episodeCount > 0 ? "· 全\(sv.episodeCount)集" : "") · 1080P",
-                      systemImage: "arrow.down.circle")
-                    .font(.body.weight(.bold))
+                Text("整剧下载" + (sv.episodeCount > 0 ? " · 全\(sv.episodeCount)集" : "") + " · 1080P")
+                    .font(HgFont.song(15)).bold()   // v1.10.215 dir-1: cin 直角块纸色宋体字
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
-                    .background(Capsule().fill(HgAcc.c))
-                    .foregroundStyle(.white)
+                    .padding(.vertical, 12)
+                    .background(HgTok.cin)
+                    .foregroundStyle(HgTok.paper)
             }
             .buttonStyle(.plain)
             if !sel.isEmpty {
@@ -2709,50 +2682,43 @@ struct TheaterDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
-                        .background(Capsule().fill(HgAcc.c.opacity(0.15)))
-                        .foregroundStyle(HgAcc.c)
+                        .background(HgTok.paper2)
+                        .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1))
+                        .foregroundStyle(HgTok.cin)
                 }
                 .buttonStyle(.plain)
             }
             Text("送回拾页自动发车；档案+弹幕一并领回。一部大致 1GB 上下，建议 Wi-Fi。")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(HgTok.ink55)
         }
         .padding(.horizontal, 16)
     }
 
-    // 选集: 分卷 chips + 六列数字格, 点=勾选, 勾了就出"下载选中"
+    // 选集: 月历数字格(v1.10.215 dir-1 HgEpisodeCell); 卷切换在格阵右上
     @ViewBuilder private var episodesBlock: some View {
         if !eps.isEmpty {
             let groups = TheaterDetailView.groupVolumes(eps.map(\.number))
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
-                    Text("选集").font(.system(size: 17, weight: .bold))
-                    Text("共 \(eps.count) 集 · 点数字挑着下").font(.caption).foregroundStyle(.secondary)
-                    // v1.10.80 已存进度一眼看(用户点单)
-                    if !have.isEmpty {
-                        Text("已存 \(have.filter { epsNums.contains($0) }.count)/\(eps.count)")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.green)
-                    }
-                    Spacer()
-                    if !sel.isEmpty {
-                        Button("清空") { sel.removeAll() }.font(.footnote)
-                    }
-                }
-                if groups.count > 1 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(Array(groups.enumerated()), id: \.offset) { i, g in
-                                Button { vol = i } label: {
-                                    Text("\(g.first ?? 1)-\(g.last ?? 0)")
-                                        .font(.footnote.weight(vol == i ? .bold : .regular))
-                                        .monospacedDigit()
-                                        .padding(.horizontal, 13).padding(.vertical, 7)
-                                        .background(Capsule().fill(vol == i ? HgAcc.c : Color.primary.opacity(0.07)))
-                                        .foregroundStyle(vol == i ? .white : .primary)
-                                }
+                    HgRailHead(title: "选集",
+                               right: "共 \(eps.count) 集" + (have.isEmpty ? "" : " · 已存 \(have.filter { epsNums.contains($0) }.count)") + " · 点数字挑着下")
+                    Spacer(minLength: 6)
+                    if groups.count > 1 {
+                        let vols = ["卷一", "卷二", "卷三", "卷四", "卷五", "卷六"]
+                        ForEach(Array(groups.enumerated()), id: \.offset) { i, _ in
+                            Button { vol = i } label: {
+                                Text(i < vols.count ? vols[i] : "卷\(i + 1)")
+                                    .font(HgFont.song(11)).bold()
+                                    .foregroundStyle(vol == i ? HgTok.paper : HgTok.ink)
+                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .background(vol == i ? HgTok.ink : HgTok.paper2)
+                                    .overlay(Rectangle().strokeBorder(vol == i ? HgTok.gold : HgTok.ink, lineWidth: 1))
                             }
                         }
+                    }
+                    if !sel.isEmpty {
+                        Button("清空") { sel.removeAll() }
+                            .font(.footnote).foregroundStyle(HgTok.cin)
                     }
                 }
                 let shown = groups[min(vol, max(0, groups.count - 1))]
@@ -2762,35 +2728,20 @@ struct TheaterDetailView: View {
                         Button {
                             if sel.contains(n) { sel.remove(n) } else { sel.insert(n) }
                         } label: {
-                            Text("\(n)")
-                                .font(.system(size: 15, weight: .semibold))
-                                .monospacedDigit()
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(sel.contains(n) ? HgAcc.c.opacity(0.18)
-                                                          : Color(uiColor: .secondarySystemBackground)))
-                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(sel.contains(n) ? HgAcc.c : Color.clear,
-                                                  lineWidth: 1.3))
-                                // v1.10.80 已存那集挂绿章 缺哪集一眼看见
-                                .overlay(alignment: .topTrailing) {
-                                    if have.contains(n) {
-                                        Image(systemName: "checkmark.seal.fill")
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(.green)
-                                            .padding(3)
-                                    }
-                                }
+                            HgEpisodeCell(num: n,
+                                          state: sel.contains(n) ? .picked : (have.contains(n) ? .saved : .normal))
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                // 全选本页 + 一键选整卷的快捷
+                // 全选本页 + 反选本页快捷
                 HStack(spacing: 14) {
-                    Button("全选本页") { sel.formUnion(shown) }.font(.footnote)
+                    Button("全选本页") { sel.formUnion(shown) }
+                        .font(.footnote).foregroundStyle(HgTok.ink55)
                     Button("反选本页") {
                         for n in shown { if sel.contains(n) { sel.remove(n) } else { sel.insert(n) } }
-                    }.font(.footnote)
+                    }
+                    .font(.footnote).foregroundStyle(HgTok.ink55)
                     Spacer()
                 }
                 .padding(.top, 2)
@@ -2815,33 +2766,19 @@ struct TheaterDetailView: View {
     @ViewBuilder private func castBlock(_ sv: Openhongguo.Series) -> some View {
         if let c = web?.celebrities, !c.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("演员").font(.system(size: 17, weight: .bold))
+                HgRailHead(title: "演员")   // v1.10.215 dir-1
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
                         ForEach(c, id: \.name) { ce in
                             Button { nav.go(HgActor(name: ce.name), "cast " + ce.name) } label: {
                                 VStack(spacing: 5) {
-                                    Color.clear
-                                        .frame(width: 56, height: 56)
-                                        .overlay {
-                                            if ce.avatar.isEmpty {
-                                                LinearGradient(colors: [HgAcc.c.opacity(0.7), Color.pink.opacity(0.7)],
-                                                               startPoint: .top, endPoint: .bottom)
-                                                Text(String(ce.name.prefix(1)))
-                                                    .font(.system(size: 20, weight: .bold))
-                                                    .foregroundStyle(.white)
-                                            } else {
-                                                AsyncImage(url: URL(string: hgImgURL(ce.avatar))) {
-                                                    $0.resizable().scaledToFill()
-                                                } placeholder: { Color.gray.opacity(0.2) }
-                                            }
-                                        }
-                                        .clipShape(Circle())
-                                        .overlay { Circle().strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5) }
-                                    Text(ce.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                                    // v1.10.215 dir-1: 朱砂方印替圆照片(戏单语汇: 人是名号不是脸)
+                                    HgSeal(text: String(ce.name.prefix(1)), size: 42)
+                                    Text(ce.name).font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(HgTok.ink).lineLimit(1)
                                     if !ce.role.isEmpty {
                                         Text(ce.role).font(.system(size: 10))
-                                            .foregroundStyle(.secondary).lineLimit(1)
+                                            .foregroundStyle(HgTok.ink55).lineLimit(1)
                                     }
                                 }
                                 .frame(width: 64)
@@ -2866,13 +2803,14 @@ struct TheaterDetailView: View {
             if !names.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        Text("演员").font(.caption).foregroundStyle(.secondary)
+                        Text("演员").font(.caption).foregroundStyle(HgTok.ink55)
                         ForEach(names, id: \.self) { n in
                             Button { nav.go(HgActor(name: n), "chip " + n) } label: {
                                 Text(n).font(.footnote)
                                     .padding(.horizontal, 10).padding(.vertical, 5)
-                                    .background(Capsule().fill(Color.accentColor.opacity(0.12)))
-                                    .foregroundStyle(Color.accentColor)
+                                    .background(HgTok.paper2)
+                                    .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1))
+                                    .foregroundStyle(HgTok.ink)
                             }
                             .buttonStyle(.plain)
                         }

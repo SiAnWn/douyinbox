@@ -155,6 +155,41 @@ struct HgInkChip: View {
     }
 }
 
+// 月历选集格(交接书 §3.1): 30h 纸2 底 ink 描边; 选中=cin 填实+纸色数字+底部 gold 菱形;
+// 已存=gold 描边+gold 底角标「存」。详情选集与 BatchSheet 选集共用(v216 接 BatchSheet)。
+enum HgEpState { case normal, picked, saved }
+struct HgEpisodeCell: View {
+    let num: Int
+    let state: HgEpState
+    var body: some View {
+        VStack(spacing: 2) {
+            Spacer(minLength: 0)
+            Text("\(num)")
+                .font(HgFont.mono(13, weight: .semibold))
+                .foregroundStyle(state == .picked ? HgTok.paper : HgTok.ink)
+            if state == .picked {
+                HgDiamond(size: 4, color: HgTok.gold)
+            } else {
+                Rectangle().fill(.clear).frame(width: 4, height: 4)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: 30)
+        .background(state == .picked ? HgTok.cin : HgTok.paper2)
+        .overlay(Rectangle().strokeBorder(state == .saved ? HgTok.gold : HgTok.ink,
+                                          lineWidth: state == .saved ? 1.5 : 1))
+        .overlay(alignment: .topTrailing) {
+            if state == .saved {
+                Text("存")
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(HgTok.paper)
+                    .padding(.horizontal, 2).padding(.vertical, 1)
+                    .background(HgTok.gold)
+            }
+        }
+    }
+}
+
 // 自定义底栏: ink 底 + 2px gold 顶线; 选中格 = cin 底 + 纸色宋体字 + gold 菱形点。
 // 跟现行 IA 四格走(藏在场·书架段); 沉浸态由 RootView safeAreaInset 条件隐藏。
 struct HgTabBar: View {
