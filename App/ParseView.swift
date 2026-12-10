@@ -148,8 +148,6 @@ struct ParseView: View {
                 .font(HgFont.mono(10, weight: .semibold)).foregroundStyle(HgTok.ink)
             Text("· 视频 \(app.videos.filter { !$0.isAudio }.count) · 短剧 \(app.dramaSeries.count)")
                 .font(.system(size: 10)).foregroundStyle(HgTok.ink55)
-            Spacer(minLength: 6)
-            Text("齿轮 · 引擎/账号").font(.system(size: 10)).foregroundStyle(HgTok.ink55)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 2)
