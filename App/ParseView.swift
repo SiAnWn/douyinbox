@@ -596,8 +596,8 @@ struct ParseView: View {
                     return
                 }
                 status = "一键下载：\(o.label)"
-                islandFrac = 0
                 if !earlyReturn {
+                    app.keepAlive.start()      // 静音续命：被抖音顶到后台也不冻结搬运
                 }
                 BoxIsland.update {
                     $0.phase = "parsing"; $0.link = link
@@ -840,9 +840,9 @@ struct ParseView: View {
             var okN = 0, failN = 0, liftFailRun = 0   // v150: lift连拍空计数(水闸已除名, 连败5=门全塌收工)
             // v1.10.98 批发取址: 逐集连枪吃网关软拒(真机13:24第24集案), batch 口一单30集
             // v1.10.101: V5 方言预订单(打11-20新门, PC实测出货)优先, 新方言 batch 第二腿
-            var reservations: [String: HongguoLift.Lift] = [:]   // v150 预订单焚化(preload旧medusa 0/75全灭), 表永空=逐集直飞lift
             // v1.10.123 下载与弹幕/档案并行(用户金点子): 下载吃 CDN 带宽、取址吃接口、弹幕吃列表口,
             // 三线互不抢道 → 收割提前发车, 下载多少分钟弹幕就白飘多少分钟, 收尾不再干等
+            HGTrail.note("hgrun early sid=\(sid) n=\(n)")
             let earlyDir = SavePaths.docs.appendingPathComponent("红果短剧/\(seriesName)", isDirectory: true)   // v193 档案与视频同柜
             let earlyPairs = all.filter { $0.playable && $0.number > 0 }.map { (num: $0.number, id: $0.id) }
             // v1.10.154: 冲刺礼让位下载(14:35判每集慢的共犯之一=开局6s并发冲刺抢道),
@@ -861,10 +861,10 @@ struct ParseView: View {
                     progress = Double(i + 1) / Double(n)
                     continue
                 }
-                // 预订单命中: 流地址早已批发到手, 直接下载不再碰取流口(免限流)
-                if let lf0 = reservations[ep.id] {
-                    status = String(format: "红果 %d/%d · 预订单直取 %@", i + 1, n, lf0.definition)
-                    let t0 = Date()
+                status = String(format: "红果 %d/%d 集 · %@", i + 1, n, def)
+                var savedOK = false
+                var tried = 0
+                var lastWhy = ""
                 while !savedOK && tried < 3 {
                     tried += 1
                     if tried > 1 {
