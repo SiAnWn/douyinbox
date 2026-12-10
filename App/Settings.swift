@@ -182,6 +182,8 @@ struct SettingsView: View {
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollContentBackground(.hidden)   // v1.10.218 dir-1: Form 系统灰底藏起
+            .background(HgTok.paper)            // 宣纸底(行卡自带着色, 结构不动)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .onAppear {
                 dyjxInput = KeyStore.value(for: .dyjx)
@@ -254,5 +256,7 @@ private struct DanmakuHelpView: View {
         }
         .navigationTitle("弹幕工具箱")
         .navigationBarTitleDisplayMode(.inline)
+        .scrollContentBackground(.hidden)   // v1.10.218 dir-1
+        .background(HgTok.paper)
     }
 }

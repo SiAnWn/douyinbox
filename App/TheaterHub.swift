@@ -182,7 +182,7 @@ struct Poster2: View {
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
             .overlay {
                 AsyncImage(url: URL(string: url)) { $0.resizable().scaledToFill() }
-                    placeholder: { Color.gray.opacity(0.16) }
+                    placeholder: { HgTok.paper2 }
             }
             .clipShape(Rectangle())   // v1.10.215 dir-1: 直角+ink 描边(戏单语汇, radius 参退役)
             .overlay {
@@ -199,12 +199,12 @@ struct GridSkeleton: View {
                             GridItem(.flexible(), spacing: 10)], spacing: 14) {
             ForEach(0..<9, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: 5) {
-                    Color.gray.opacity(0.14)
+                    HgTok.paper2
                         .aspectRatio(0.7, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Color.gray.opacity(0.12).frame(height: 11)
+                    HgTok.paper2.frame(height: 11)
                         .clipShape(Capsule())
-                    Color.gray.opacity(0.09).frame(width: 52, height: 9)
+                    HgTok.ink.opacity(0.15).frame(width: 52, height: 9)
                         .clipShape(Capsule())
                 }
             }
@@ -1016,7 +1016,7 @@ struct TopBoards: View {
                             .frame(maxWidth: .infinity)
                             .aspectRatio(0.6, contentMode: .fit)
                             .overlay(RoundedRectangle(cornerRadius: 12)
-                                .fill(Color.gray.opacity(0.12)))
+                                .fill(HgTok.paper2))
                     }
                 }
             } else {
@@ -1095,7 +1095,7 @@ private struct CompactRankRow: View {
                     .overlay {
                         AsyncImage(url: URL(string: hgCoverUrl(sid: card.sid, card.cover))) {
                             $0.resizable().scaledToFill()
-                        } placeholder: { Color.gray.opacity(0.2) }
+                        } placeholder: { HgTok.paper2 }
                     }
                     .overlay(alignment: .topTrailing) {
                         Text(String(rank))
@@ -1159,7 +1159,7 @@ private struct TheaterSearchTab: View {
                                     .foregroundStyle(on ? HgAcc.c : Color.primary)
                                     .padding(.horizontal, 14).padding(.vertical, 6)
                                     .background(Capsule().fill(on ? HgAcc.c.opacity(0.13)
-                                                                : Color.gray.opacity(0.10)))
+                                                                : HgTok.paper2))
                                     .overlay(Capsule().strokeBorder(on ? HgAcc.c.opacity(0.55)
                                                                      : Color.clear, lineWidth: 1))
                             }
@@ -1299,7 +1299,7 @@ private struct Grid2Cards: View {
                                 AsyncImage(url: URL(string: hgCoverUrl(sid: s.id, s.coverUrl))) {
                                     $0.resizable().scaledToFill()
                                 } placeholder: {
-                                    LinearGradient(colors: [Color.gray.opacity(0.35), Color.gray.opacity(0.12)],
+                                    LinearGradient(colors: [HgTok.ink.opacity(0.08), HgTok.ink.opacity(0.04)],
                                                    startPoint: .top, endPoint: .bottom)
                                 }
                             }
@@ -1358,7 +1358,7 @@ struct Grid2Lite: View {
                             .overlay {
                                 AsyncImage(url: URL(string: hgCoverUrl(sid: c.sid, c.cover))) {
                                     $0.resizable().scaledToFill()
-                                } placeholder: { Color.gray.opacity(0.16) }
+                                } placeholder: { HgTok.paper2 }
                             }
                             .overlay(alignment: .topLeading) {
                                 if rank0 > 0 {
@@ -1400,7 +1400,7 @@ private struct ChipScroller: View {
                         Text(pair.0)
                             .font(.footnote)
                             .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Capsule().fill(pair.1 ? HgAcc.c.opacity(0.9) : Color.gray.opacity(0.18)))
+                            .background(Capsule().fill(pair.1 ? HgAcc.c.opacity(0.9) : HgTok.paper2))
                             .foregroundStyle(pair.1 ? .white : .primary)
                     }
                 }
@@ -1490,7 +1490,7 @@ private struct HeroCarousel: View {
                         .clipped()
                         LinearGradient(stops: [
                             .init(color: Color.clear, location: 0.35),
-                            .init(color: Color.black.opacity(0.45), location: 0.62),
+                            .init(color: HgTok.ink.opacity(0.45), location: 0.62),
                             .init(color: HgTok.ink.opacity(0.88), location: 1.0),
                         ], startPoint: .top, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 5) {
@@ -1650,7 +1650,7 @@ private struct RankTab: View {
                             .font(.system(size: 15, weight: on ? .bold : .regular))
                             .padding(.horizontal, 16).padding(.vertical, 8)
                             .background(Capsule().fill(on ? HgAcc.c.opacity(0.16)
-                                                         : Color.gray.opacity(0.12)))
+                                                         : HgTok.paper2))
                             .foregroundStyle(on ? HgAcc.c : .primary)
                     }
                 }
@@ -1760,7 +1760,7 @@ struct GridRankCards: View {
                                 AsyncImage(url: URL(string: hgImgURL(it.coverUrl))) {
                                     $0.resizable().scaledToFill()
                                 } placeholder: {
-                                    LinearGradient(colors: [Color.gray.opacity(0.35), Color.gray.opacity(0.12)],
+                                    LinearGradient(colors: [HgTok.ink.opacity(0.08), HgTok.ink.opacity(0.04)],
                                                    startPoint: .top, endPoint: .bottom)
                                 }
                             }
@@ -1806,7 +1806,7 @@ private struct ActorBoard: View {
                             .font(.footnote.weight(i == seg ? .bold : .regular))
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(Capsule().fill(i == seg ? HgAcc.c.opacity(0.16)
-                                                                 : Color.gray.opacity(0.12)))
+                                                                 : HgTok.paper2))
                             .foregroundStyle(i == seg ? HgAcc.c : .primary)
                     }
                 }
@@ -1841,7 +1841,7 @@ private struct ActorBoard: View {
                                     .frame(width: 32)
                                 AsyncImage(url: URL(string: hgImgURL(it.avatarUrl))) {
                                     $0.resizable().scaledToFill()
-                                } placeholder: { Color.gray.opacity(0.15) }
+                                } placeholder: { HgTok.paper2 }
                                     .frame(width: 46, height: 46)
                                     .clipShape(Circle())
                                     // v1.10.74 C项 白圈+浅灰外圈双层描边(白底上单层白=隐身)
@@ -2105,7 +2105,7 @@ private struct NewTab: View {
                                         .font(.footnote.weight(.medium))
                                         .padding(.horizontal, 12).padding(.vertical, 7)
                                         .background(Capsule().fill(d == vm.date ? HgAcc.c.opacity(0.16)
-                                                                       : Color.gray.opacity(0.12)))
+                                                                       : HgTok.paper2))
                                         .foregroundStyle(d == vm.date ? HgAcc.c : .primary)
                                 }
                                 .buttonStyle(.plain)
@@ -2162,7 +2162,7 @@ private struct CastRowView: View {
                 .frame(width: 26)
                     AsyncImage(url: URL(string: hgImgURL(it.avatarUrl.isEmpty ? it.coverUrl : it.avatarUrl))) {
                 $0.resizable().scaledToFill()
-            } placeholder: { Color.gray.opacity(0.15) }
+            } placeholder: { HgTok.paper2 }
                 .frame(width: 56, height: 56)
                 .clipShape(Circle())
             VStack(alignment: .leading, spacing: 3) {
@@ -2197,7 +2197,7 @@ private struct CastPodium: View {
                     .overlay {
                                 AsyncImage(url: URL(string: hgImgURL(it.avatarUrl.isEmpty ? it.coverUrl : it.avatarUrl))) {
                             $0.resizable().scaledToFill()
-                        } placeholder: { Color.gray.opacity(0.16) }
+                        } placeholder: { HgTok.paper2 }
                     }
                     .clipShape(Circle())
                     .overlay {
@@ -2227,7 +2227,7 @@ struct ActorPage: View {
             Section {
                 HStack(spacing: 12) {
                     AsyncImage(url: URL(string: hgImgURL(vm.p?.avatarUrl ?? ""))) { $0.resizable().scaledToFill() }
-                        placeholder: { Color.gray.opacity(0.15) }
+                        placeholder: { HgTok.paper2 }
                         .frame(width: 60, height: 60)
                         .clipShape(Circle())
                     VStack(alignment: .leading, spacing: 4) {
@@ -2481,7 +2481,7 @@ struct TheaterDetailView: View {
     private func hero(_ sv: Openhongguo.Series) -> some View {
         ZStack {
             AsyncImage(url: URL(string: sv.coverUrl)) { $0.resizable().scaledToFill() }
-                placeholder: { Color.gray.opacity(0.25) }
+                placeholder: { HgTok.paper2 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 300)
                 .clipped()
@@ -2489,14 +2489,14 @@ struct TheaterDetailView: View {
             // 深色帽檐: 状态栏+导航区稳稳压黑, 白字白箭头吃得住
             LinearGradient(gradient: Gradient(stops: [
                 .init(color: Color.black.opacity(0.68), location: 0.0),
-                .init(color: Color.black.opacity(0.28), location: 0.20),
+                .init(color: HgTok.ink.opacity(0.28), location: 0.20),
                 .init(color: Color.clear, location: 0.38),
             ]), startPoint: .top, endPoint: .bottom)
             // 深色腰段 + 尾部一路化进页面白
             LinearGradient(gradient: Gradient(stops: [
                 .init(color: Color.clear, location: 0.22),
                 .init(color: Color.black.opacity(0.45), location: 0.55),
-                .init(color: Color.black.opacity(0.12), location: 0.70),
+                .init(color: HgTok.ink.opacity(0.12), location: 0.70),
                 .init(color: HgTok.paper, location: 1.0),   // v1.10.215 dir-1: 尾部化进宣纸
             ]), startPoint: .top, endPoint: .bottom)
         }
@@ -2508,7 +2508,7 @@ struct TheaterDetailView: View {
     private func heroInfo(_ sv: Openhongguo.Series) -> some View {
         HStack(alignment: .top, spacing: 14) {
             AsyncImage(url: URL(string: sv.coverUrl)) { $0.resizable().scaledToFill() }
-                placeholder: { Color.gray.opacity(0.3) }
+                placeholder: { HgTok.paper2 }
                 .frame(width: 116, height: 155)
                 .clipShape(Rectangle())   // v1.10.215 dir-1: 直角+ink 描边
                 .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
@@ -2580,18 +2580,18 @@ struct TheaterDetailView: View {
             HStack(spacing: 0) {
                 ForEach(Array(cells.enumerated()), id: \.offset) { i, cell in
                     if i > 0 {
-                        Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 1, height: 34)
+                        Rectangle().fill(HgTok.ink15).frame(width: 1, height: 34)
                     }
                     VStack(spacing: 4) {
-                        Text(cell.0).font(.system(size: 17, weight: .bold)).monospacedDigit()
-                        Text(cell.1).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(cell.0).font(HgFont.mono(17, weight: .bold)).foregroundStyle(HgTok.ink)
+                        Text(cell.1).font(.system(size: 11)).foregroundStyle(HgTok.ink55)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                 }
             }
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(uiColor: .secondarySystemBackground)))
+            .background(HgTok.paper2)   // v1.10.218 dir-1 纸2 底 ink 边
+            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1))
             .padding(.horizontal, 16)
         }
     }
