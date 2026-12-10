@@ -30,7 +30,7 @@ struct LibraryView: View {
     @State private var batchTagName = ""
     @State private var batchDelShow = false
     @State private var durMap: [String: Int] = [:]   // v176 时长燃料: id->秒, 现读现铺
-    private let cols = [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())]
+    private let cols = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]   // v1.10.214 dir-1: 三列改双列(戏单版式要更大封面)
 
     private func pool(_ kind: Int) -> [VideoItem] {
         var list: [VideoItem]
@@ -88,7 +88,7 @@ struct LibraryView: View {
         }
     }
 
-    // v1.10.180 统计卡: 总数大字橙 + 库容 + 本机占用比例条(顶替小灰字行)
+    // v1.10.214 dir-1: 统计卡描边盒化(等宽大字朱砂 + 发丝占比), 纸墨语汇
     private var statsCard: some View {
         let list = pool(kind)   // 统计跟随标签/搜索筛选
         let total = list.reduce(0) { $0 + $1.size }
@@ -97,27 +97,19 @@ struct LibraryView: View {
         let filtered = !filterTags.isEmpty || !search.isEmpty
         return HStack(spacing: 8) {
             Text("\(list.count)")
-                .font(.system(size: 24, weight: .heavy)).foregroundStyle(HgAcc.c)
+                .font(HgFont.mono(22, weight: .heavy)).foregroundStyle(HgTok.cin)
                 .minimumScaleFactor(0.6).lineLimit(1)
             Text(filtered ? "个 · \(fmtGB(total)) · 筛选中" : "个 · \(fmtGB(total))")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+                .font(.system(size: 11)).foregroundStyle(HgTok.ink55)
                 .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 5) {
-                Text("本机剩 \(fmtGB(free))").font(.system(size: 11)).foregroundStyle(.secondary)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.gray.opacity(0.18))
-                        Capsule().fill(HgAcc.c)
-                            .frame(width: max(6, geo.size.width * CGFloat(frac)))
-                    }
-                }
-                .frame(width: 110, height: 5)
+                Text("本机剩 \(fmtGB(free))").font(.system(size: 10)).foregroundStyle(HgTok.ink55)
+                HgHair(frac: frac).frame(width: 110)
             }
         }
-        .padding(.horizontal, 14).padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(Color(UIColor.secondarySystemBackground)))
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .decoBox()
         .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 2)
     }
 
@@ -175,9 +167,9 @@ struct LibraryView: View {
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(on ? HgAcc.c   // v171 橙档统一: 蓝标签与全盒橙语言打架
-                           : Color(UIColor.tertiarySystemFill))   // 浅色/深色模式都清晰
-            .foregroundStyle(on ? Color.white : Color.primary)
+            .background(on ? HgTok.ink : HgTok.paper2)   // v1.10.214 dir-1: 选中 ink 底纸字+金内边, 未选纸2底墨描边
+            .overlay(Capsule().strokeBorder(on ? HgTok.gold : HgTok.ink.opacity(0.35), lineWidth: 1))
+            .foregroundStyle(on ? HgTok.paper : HgTok.ink)
             .clipShape(Capsule())
         }.buttonStyle(.plain)
     }
@@ -186,29 +178,30 @@ struct LibraryView: View {
     private var batchTagTitle: String { "给选中的 \(sel.count) 个打标签" }
     private var batchDelTitle: String { "删除选中的 \(sel.count) 个？" }
 
-    // v1.10.175 多选底栏: 毛玻璃胶囊, 收藏只增不减, 删除连击确认
+    // v1.10.214 dir-1 多选底栏: ink 底 + gold 顶线 + 纸色字(设计稿语汇), 删除钮朱砂
     private var selBar: some View {
-        HStack(spacing: 20) {
-            Text("已选 \(sel.count)").font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.primary)
-            Button {   // v178 全选: 当前筛选结果一锅端
-                for v in pool(kind) { sel.insert(v.id) }
-            } label: { Text("全选").font(.system(size: 13, weight: .semibold)) }
-            Button {
-                for id in sel where !app.favHas(id) { app.toggleFav(id) }
-            } label: { Image(systemName: "star.fill") }
-            Button { batchTagName = ""; batchTagShow = true } label: { Image(systemName: "tag.fill") }
-            Button { batchDelShow = true } label: { Image(systemName: "trash") }
-                .foregroundStyle(.red)
-            Button { sel.removeAll() } label: { Image(systemName: "xmark.circle.fill") }
-                .foregroundStyle(.secondary)
+        VStack(spacing: 0) {
+            Rectangle().fill(HgTok.gold).frame(height: 2)
+            HStack(spacing: 18) {
+                Text("已选 \(sel.count)").font(HgFont.song(13)).bold()
+                    .foregroundStyle(HgTok.paper)
+                Button {   // v178 全选: 当前筛选结果一锅端
+                    for v in pool(kind) { sel.insert(v.id) }
+                } label: { Text("全选").font(.system(size: 12, weight: .semibold)) }
+                Button {
+                    for id in sel where !app.favHas(id) { app.toggleFav(id) }
+                } label: { Image(systemName: "star.fill") }
+                Button { batchTagName = ""; batchTagShow = true } label: { Image(systemName: "tag.fill") }
+                Button { batchDelShow = true } label: { Image(systemName: "trash") }
+                    .foregroundStyle(HgTok.cin)
+                Button { sel.removeAll() } label: { Image(systemName: "xmark.circle.fill") }
+            }
+            .font(.system(size: 15))
+            .foregroundStyle(HgTok.paper)
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20).padding(.vertical, 11)
         }
-        .font(.system(size: 17))
-        .foregroundStyle(HgAcc.c)
-        .buttonStyle(.plain)
-        .padding(.horizontal, 22).padding(.vertical, 12)
-        .background(Capsule().fill(.regularMaterial))
-        .overlay(Capsule().strokeBorder(HgAcc.c.opacity(0.30), lineWidth: 1))
+        .background(HgTok.ink)
         .padding(.bottom, 8)
     }
 
@@ -332,57 +325,47 @@ struct LibraryView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 RowCover(v: v)
+                                    // v1.10.214 dir-1: 在追 cin 小标(常态)/提取中 cin 小标/勾选 22px 角标(多选态, 纸勾+纸环)
                                     .overlay(alignment: .topLeading) {
-                                        if app.favHas(v.id) {
-                                            Image(systemName: "star.fill")
-                                                .font(.caption).foregroundStyle(.pink)
-                                                .padding(6)
-                                                .background(.black.opacity(0.35), in: Circle())
+                                        if !selMode, app.favHas(v.id) {
+                                            Text("在追")
+                                                .font(.system(size: 9, weight: .bold))
+                                                .foregroundStyle(HgTok.paper)
+                                                .padding(.horizontal, 5).padding(.vertical, 2)
+                                                .background(HgTok.cin)
                                                 .padding(4)
                                         }
                                         if app.exportingID == v.id {
-                                            Text("提取中…")
-                                                .font(.caption2).foregroundStyle(.white)
-                                                .padding(4).background(HgAcc.c.opacity(0.85), in: Capsule())
+                                            Text("提取中")
+                                                .font(.system(size: 9, weight: .bold))
+                                                .foregroundStyle(HgTok.paper)
+                                                .padding(.horizontal, 5).padding(.vertical, 2)
+                                                .background(HgTok.cin)
                                                 .padding(4)
                                         }
                                     }
-                                    // v1.10.164 焕新: 体积压左下角黑胶囊, 分辨率读到即挂右下角
-                                    .overlay(alignment: .bottomLeading) {
-                                        Text(Naming.fmtSize(v.size))
-                                            .font(.system(size: 9, weight: .semibold))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 5).padding(.vertical, 2)
-                                            .background(Capsule().fill(.black.opacity(0.55)))
-                                            .padding(5)
-                                    }
-                                    .overlay(alignment: .bottomTrailing) { ResBadge(v: v) }
-                                    .overlay(alignment: .topTrailing) { DurBadge(v: v) }   // v171 时长右上角
-                                    .overlay(alignment: .bottom) {   // v178 看一半进度线: 橙细线贴封面底
-                                        GeometryReader { geo in
-                                            if let f = ProgressStore.frac(v.id), f > 0.02 {
-                                                Rectangle()
-                                                    .fill(HgAcc.c)
-                                                    .frame(width: geo.size.width * CGFloat(min(f, 1)), height: 3)
-                                                    .offset(y: geo.size.height - 3)
-                                            }
-                                        }
-                                        .allowsHitTesting(false)
-                                    }
-                                    .overlay {   // v175 多选: 选中格压暗+中央橙勾
+                                    .overlay(alignment: .topLeading) {   // 多选勾选角标(后画压顶)
                                         if picked {
                                             ZStack {
-                                                Color.black.opacity(0.30)
-                                                Image(systemName: "checkmark.circle.fill")
-                                                    .font(.system(size: 30, weight: .semibold))
-                                                    .foregroundStyle(.white, HgAcc.c)
+                                                Rectangle().fill(HgTok.cin)
+                                                Image(systemName: "checkmark")
+                                                    .font(.system(size: 12, weight: .bold))
+                                                    .foregroundStyle(HgTok.paper)
                                             }
+                                            .frame(width: 22, height: 22)
+                                            .overlay(Rectangle().strokeBorder(HgTok.paper, lineWidth: 1.5))
+                                            .padding(4)
                                         }
                                     }
-                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)   // v175 选中描橙边
-                                        .strokeBorder(picked ? HgAcc.c : Color.primary.opacity(0.10),
-                                                      lineWidth: picked ? 2.5 : 0.5))   // v181 影撤后描边补一档轮廓
+                                    .overlay(alignment: .bottomTrailing) { CardSpec(v: v) }   // 大小·分辨率 ink85 底纸色等宽小标
+                                    .overlay(alignment: .bottom) {   // 看一半发丝进度(轨 ink15 + cin 填, ≥90% gold)
+                                        if let f = ProgressStore.frac(v.id), f > 0.02 {
+                                            HgHair(frac: min(f, 1))
+                                        }
+                                    }
+                                    .clipShape(Rectangle())   // 直角 + ink 描边(戏单语汇)
+                                    .overlay(Rectangle().strokeBorder(picked ? HgTok.cin : HgTok.ink,
+                                                                      lineWidth: picked ? 2 : 1.5))
                                 TitleDuo(raw: v.title)   // v183 一行作者二行文案
                             }
                         }
@@ -628,27 +611,28 @@ struct TitleDuo: View {
         let p = Naming.duo(raw)
         VStack(alignment: .leading, spacing: 2) {
             Text(p.0).font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.primary).lineLimit(1)
+                .foregroundStyle(HgTok.ink).lineLimit(1)   // v1.10.214 dir-1 纸墨语汇
             Text(p.1.isEmpty ? " " : p.1).font(.system(size: 10))
-                .foregroundStyle(.secondary).lineLimit(1)
+                .foregroundStyle(HgTok.ink55).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: 30, alignment: .top)
     }
 }
 
-// v1.10.164 分辨率角标图上版: task 挂恒渲染 Text(v47 铁律: 空视图装死), 未读到 opacity 藏形
-struct ResBadge: View {
+// v1.10.214: ResBadge/DurBadge 退役(卡面角标合并为 CardSpec 单小标), 结构零引用清除
+
+// v1.10.214 dir-1 卡面小标: 大小永远在+分辨率读到即追加(单视图单 task), ink85 底纸色等宽右下角
+struct CardSpec: View {
     let v: VideoItem
     @State private var res = ""
     var body: some View {
-        Text(res)
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(Color(red: 0.15, green: 0.09, blue: 0.0))   // v180 橙徽深字(浅色模式发虚案终治)
+        Text(Naming.fmtSize(v.size) + (res.isEmpty ? "" : " · " + res))
+            .font(HgFont.mono(9, weight: .semibold))
+            .foregroundStyle(HgTok.paper)
             .padding(.horizontal, 5).padding(.vertical, 2)
-            .background(Capsule().fill(HgAcc.c))
-            .padding(5)
-            .opacity(res.isEmpty ? 0 : 1)
+            .background(HgTok.ink.opacity(0.85))
+            .padding(4)
             .task(id: v.url) {
                 if res.isEmpty { res = await ResCache.shared.tag(v.url) }
                 else if v.isAudio { res = "" }
@@ -682,22 +666,7 @@ final class DurCache {
         return r
     }
 }
-struct DurBadge: View {
-    let v: VideoItem
-    @State private var dur = ""
-    var body: some View {
-        Text(dur)
-            .font(.system(size: 9, weight: .semibold)).monospacedDigit()
-            .foregroundStyle(.white)
-            .padding(.horizontal, 5).padding(.vertical, 2)
-            .background(Capsule().fill(.black.opacity(0.55)))
-            .padding(5)
-            .opacity(dur.isEmpty ? 0 : 1)   // v47 铁律: 恒渲染件挂 task, 没读到只藏形
-            .task(id: v.url) {
-                if dur.isEmpty { dur = await DurCache.shared.dur(v.url) }
-            }
-    }
-}
+// v1.10.214: DurBadge 退役(时长角标下卡, 排序仍走 DurCache)
 
 // 大小·分辨率合一行: 大小永远在, 分辨率读到即追加(单视图单 task, 无嵌套可疑结构)
 struct SizeLine: View {

@@ -10,43 +10,34 @@ struct StashHubView: View {
     // v1.10.187 用户点单: 画廊回銮(图一直在Documents/画廊/一张没丢), 音频段谢幕
     // (提取音频功能保留, m4a 照生成存视频同目录, 只是 app 内不再列表展示, 文件App可见)
     private let segNames = ["影", "剧", "画", "藏", "私"]
-    private let segIcons = ["film", "rectangle.stack", "photo.stack", "star.fill", "lock.fill"]
 
     var body: some View {
         // v1.10.104 摘掉自带 NavigationStack: 现在挂在场栈里(push 目的地), 防双层套娃
         VStack(spacing: 0) {
-            // v1.10.180 五段胶囊滑条(用户"影剧孤零零"): 全段上台面, 图标+字,
-            // 选中白胶囊橙字轻投影, 换段弹性滑动
-            HStack(spacing: 0) {
+            // v1.10.214 dir-1 段签: ink 描边直角盒一排; 选中 = ink 底 + 纸色宋体字 + 1px gold 内边
+            HStack(spacing: 6) {
                 ForEach(0..<5, id: \.self) { i in
                     Button {
                         withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { seg = i }
                     } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: segIcons[i])
-                                .font(.system(size: 13, weight: .semibold))
-                            Text(segNames[i])
-                                .font(.system(size: 11, weight: seg == i ? .bold : .medium))
-                        }
-                        .foregroundStyle(seg == i ? HgAcc.c : Color.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background {
-                            if seg == i {
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .fill(Color(UIColor.secondarySystemBackground))
-                                    .shadow(color: Color.black.opacity(0.12), radius: 3, y: 1)
+                        Text(segNames[i])
+                            .font(HgFont.song(14)).bold()
+                            .foregroundStyle(seg == i ? HgTok.paper : HgTok.ink)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7)
+                            .background(seg == i ? HgTok.ink : HgTok.paper2)
+                            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
+                            .overlay {
+                                if seg == i {
+                                    Rectangle().strokeBorder(HgTok.gold, lineWidth: 1).padding(2)
+                                }
                             }
-                        }
-                        .contentShape(Rectangle())
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(3)
-            .background(RoundedRectangle(cornerRadius: 21, style: .continuous)
-                .fill(Color.gray.opacity(0.13)))
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .padding(.top, 8)
             .padding(.bottom, 8)
 
@@ -61,6 +52,7 @@ struct StashHubView: View {
                 }
             }
         }
+        .background(HgTok.paper)   // v1.10.214 dir-1: 宣纸底
         // v1.10.189 段切走即落锁: 画廊/私密切走再回来必须重新面容(与"离开即锁"同纪律)
         .onChange(of: seg) { s in
             if s != 2 { app.galleryUnlocked = false }
