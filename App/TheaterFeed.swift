@@ -42,6 +42,7 @@ struct TheaterFeedView: View {
         .onChange(of: app.dramaSeries.count) { _ in rebuild(force: true) }  // 冷启动扫描晚到自愈
         // 与老映同款沉浸体系: 右滑唤回 tab 条, 左滑隐藏(手势在 FeedReel 里); 空态不藏 tab 条
         .background(TabBarAccessor(hidden: app.immersive && !pages.isEmpty))
+        .toolbar(.hidden, for: .tabBar)   // v1.10.211 dir-1: 原生栏全隐藏, 自定义 ink 栏接管
         .statusBarHidden(app.immersive && !pages.isEmpty)
     }
 

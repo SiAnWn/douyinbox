@@ -444,6 +444,7 @@ struct PlayerView: View {
         }
         .onDisappear { pc.pause(); pc.removeObs() }
         .background(TabBarAccessor(hidden: app.immersive))
+        .toolbar(.hidden, for: .tabBar)   // v1.10.211 dir-1: 原生栏全隐藏, 自定义 ink 栏接管
         .statusBarHidden(app.immersive)
     }
 

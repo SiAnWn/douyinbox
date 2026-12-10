@@ -140,30 +140,19 @@ struct ParseView: View {
             playNow = ResumePlay(videos: evs, start: fromStart ? 0 : min(d.resumeIdx, evs.count - 1))
         }
     }
-    // v1.10.167 统计三卡(C骨): 家底一眼清, 数据全走现成字段零新扫描
-    private var statsRow: some View {
-        let vids = app.videos.filter { !$0.isAudio }
-        // v1.10.169 占用=Documents 全树实扫(短剧大山终于算进来了), 后台出数前先挂"扫描中"
-        let cells: [(String, String)] = [
-            ("\(vids.count)", "视频"),
-            ("\(app.dramaSeries.count)", "短剧"),
-            (storageBytes < 0 ? "…" : ParseView.fmtTotalGB(Int(storageBytes)), "占用"),
-        ]
-        return HStack(spacing: 10) {
-            ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(cell.0).font(.system(size: 21, weight: .bold)).monospacedDigit()
-                        .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(cell.1).font(.caption).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color(.secondarySystemGroupedBackground)))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
-            }
+    // v1.10.211 dir-1: 统计三卡退休, 家底收进 footline 一行(数字等宽, 口径 ink55)
+    private var footLine: some View {
+        HStack(spacing: 6) {
+            Text("容器占用").font(.system(size: 10)).foregroundStyle(HgTok.ink55)
+            Text(storageBytes < 0 ? "…" : ParseView.fmtTotalGB(Int(storageBytes)))
+                .font(HgFont.mono(10, weight: .semibold)).foregroundStyle(HgTok.ink)
+            Text("· 视频 \(app.videos.filter { !$0.isAudio }.count) · 短剧 \(app.dramaSeries.count)")
+                .font(.system(size: 10)).foregroundStyle(HgTok.ink55)
+            Spacer(minLength: 6)
+            Text("齿轮 · 引擎/账号").font(.system(size: 10)).foregroundStyle(HgTok.ink55)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 2)
     }
     nonisolated private static func fmtTotalGB(_ b: Int) -> String {
         let gb = Double(b) / 1_073_741_824.0
@@ -172,114 +161,110 @@ struct ParseView: View {
         return mb >= 1 ? String(format: "%.0f MB", mb) : String(format: "%.0f KB", mb)
     }
 
-    // v1.10.167 投币口换 A 皮: 橙渐变大卡 + 白胶囊粘贴条 + 白药丸开始钮(动作与旧橙钮同一条链)
-    // v1.10.194 用户挑中绛红绒幕: 深红渐变卡+红光晕，白胶囊与橙字开始钮照旧
-    private var heroCard: some View {
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 163.0 / 255.0, green: 36.0 / 255.0, blue: 54.0 / 255.0),
-                                              Color(red: 74.0 / 255.0, green: 13.0 / 255.0, blue: 24.0 / 255.0)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-            VStack(alignment: .leading, spacing: 12) {
-                Text("粘贴链接，秒收入库")
-                    .font(.system(size: 20, weight: .heavy)).foregroundStyle(.white)
-                Text("抖音 · 红果 · 短剧分享，剪贴板自动识别")
-                    .font(.caption).foregroundStyle(Color.white.opacity(0.85))
-                HStack(spacing: 8) {
-                    Image(systemName: "link").font(.subheadline).foregroundStyle(.secondary)
-                    TextField("粘贴抖音 / 红果链接", text: $input)
-                        .font(.subheadline)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .focused($linkFocused)
-                    if !input.isEmpty {
-                        Button { input = "" } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }.buttonStyle(.borderless)
-                    }
-                    Button { Task { await pasteAndParse() } } label: {
-                        Image(systemName: "doc.on.clipboard").foregroundStyle(.secondary)
-                    }.buttonStyle(.borderless)
-                    Button {
-                        linkFocused = false
-                        Task { await parseWithFreshClip() }
-                    } label: {
-                        HStack(spacing: 5) {
-                            if busy { ProgressView().tint(HgAcc.c) }
-                            Text(busy ? "处理中" : "开始")
-                                .font(.system(size: 14, weight: .bold)).foregroundStyle(HgAcc.c)
-                        }
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Capsule().fill(Color.white))
-                    }.buttonStyle(.plain).disabled(busy)
-                }
-                .padding(10).padding(.leading, 4)
-                .background(Capsule().fill(Color.white))
-                .shadow(color: Color.black.opacity(0.12), radius: 6, y: 2)
-                if !status.isEmpty {
-                    Text(status).font(.footnote).foregroundStyle(Color.white.opacity(0.92))
-                        .lineLimit(2)
-                }
-                if showProgress {
-                    ProgressView(value: min(max(progress, 0), 1)).tint(.white)
-                    Text("\(Int(progress * 100))% · \(speedText)")
-                        .font(.footnote).foregroundStyle(Color.white.opacity(0.92))
-                }
+    // v1.10.211 dir-1 换皮: 渐变大卡退休 → 戏单语汇 = 描边盒链接行 + ink 底状态条(报头在 body)
+    private var linkRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "link").font(.system(size: 12)).foregroundStyle(HgTok.ink55)
+            TextField("粘贴抖音 / 红果链接", text: $input)
+                .font(.system(size: 13))
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .focused($linkFocused)
+            if !input.isEmpty {
+                Button { input = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(HgTok.ink55)
+                }.buttonStyle(.borderless)
             }
-            .padding(18)
+            Button { Task { await pasteAndParse() } } label: {
+                Image(systemName: "doc.on.clipboard").foregroundStyle(HgTok.ink55)
+            }.buttonStyle(.borderless)
+            Button {
+                linkFocused = false
+                Task { await parseWithFreshClip() }
+            } label: {
+                HStack(spacing: 5) {
+                    if busy { ProgressView().tint(HgTok.paper) }
+                    Text(busy ? "处理中" : "解析")
+                        .font(HgFont.song(13)).bold().foregroundStyle(HgTok.paper)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(HgTok.cin)
+            }.buttonStyle(.plain).disabled(busy)
         }
-        .shadow(color: Color(red: 194.0 / 255.0, green: 42.0 / 255.0, blue: 63.0 / 255.0).opacity(0.30), radius: 12, y: 5)
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .decoBox()
     }
-    // 中部: 最近投喂续投横滑条, 点海报 → 切场页 + 推该剧详情(补投缺集/连播)
+
+    private var statusLine: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !status.isEmpty {
+                Text(status).font(.system(size: 11))
+                    .foregroundStyle(HgTok.paper)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(HgTok.ink)
+                    .lineLimit(2)
+            }
+            if showProgress {
+                HgHair(frac: min(max(progress, 0), 1))
+                Text("\(Int(progress * 100))% · \(speedText)")
+                    .font(HgFont.mono(10)).foregroundStyle(HgTok.ink55)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    // 中部: 接着看戏单行(v1.10.211 dir-1: 横滑改竖行; 描边盒 + 发丝进度 + 集数签)
     private var recentStrip: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("接着看").font(.subheadline.weight(.semibold))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(keepWatching) { d in
-                        Button { resumePlay(d) } label: {   // v169 一戳=从中断集接着播(全屏连播)
-                            VStack(alignment: .leading, spacing: 5) {
-                                Color.clear
-                                    .frame(width: 92, height: 130)
-                                    .overlay {
-                                        if let c = d.cover { Thumb(url: c) } else { Color(white: 0.15) }
-                                    }
-                                    .overlay(alignment: .bottomTrailing) {
-                                        Image(systemName: "play.circle.fill")
-                                            .font(.system(size: 16)).foregroundStyle(.white)
-                                            .shadow(radius: 3).padding(5)
-                                    }
-                                    .clipped()
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                Text(d.name).font(.system(size: 11, weight: .semibold))
-                                    .lineLimit(1).frame(width: 92)
-                                Text("已看 \(d.watch)/\(d.eps) · " + ParseView.dayStr(d.lastWatch))
-                                    .font(.system(size: 9)).foregroundStyle(.secondary).frame(width: 92)
-                                    .lineLimit(1).minimumScaleFactor(0.75)
+            HgRailHead(title: "接着看 · \(keepWatching.count)出", right: "点卡接播")
+            ForEach(keepWatching) { d in
+                Button { resumePlay(d) } label: {   // v169 一戳=从中断集接着播(全屏连播)
+                    let frac = d.eps > 0 ? Double(d.watch) / Double(d.eps) : 0
+                    HStack(spacing: 10) {
+                        Color.clear
+                            .frame(width: 46, height: 62)
+                            .overlay {
+                                if let c = d.cover { Thumb(url: c) } else { Color(white: 0.15) }
                             }
-                        }.buttonStyle(PressButtonStyle())   // v182 按压走系统链
-                        .contextMenu {
-                            Button { resumePlay(d, fromStart: true) } label: { Label("从头观看", systemImage: "play.from.start") }
-                            if !d.sid.isEmpty {
-                                Button {
-                                    app.selection = .theater
-                                    TheaterNav.shared.go(HgWant(sid: d.sid, title: d.name), "recent")
-                                } label: { Label("去剧场详情", systemImage: "theatermasks") }
-                            }
+                            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(d.name).font(HgFont.song(13)).bold()
+                                .foregroundStyle(HgTok.ink).lineLimit(1)
+                            Text("EP\(d.watch)/\(d.eps) · \(Int(frac * 100))% · \(ParseView.dayStr(d.lastWatch))")
+                                .font(HgFont.mono(10)).foregroundStyle(HgTok.ink55)
+                                .lineLimit(1).minimumScaleFactor(0.75)
+                            HgHair(frac: frac)
                         }
+                        Spacer(minLength: 6)
+                        if d.watch >= d.eps {
+                            Text("全\(d.eps)集存✓")
+                                .font(.system(size: 10, weight: .bold)).foregroundStyle(HgTok.gold)
+                                .padding(.horizontal, 6).padding(.vertical, 3)
+                                .background(HgTok.ink)
+                        } else {
+                            Text("EP\(d.watch)")
+                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(HgTok.ink)
+                                .padding(.horizontal, 6).padding(.vertical, 3)
+                                .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1))
+                        }
+                    }
+                    .padding(8)
+                    .decoBox()
+                }.buttonStyle(PressButtonStyle())   // v182 按压走系统链
+                .contextMenu {
+                    Button { resumePlay(d, fromStart: true) } label: { Label("从头观看", systemImage: "play.from.start") }
+                    if !d.sid.isEmpty {
+                        Button {
+                            app.selection = .theater
+                            TheaterNav.shared.go(HgWant(sid: d.sid, title: d.name), "recent")
+                        } label: { Label("去剧场详情", systemImage: "theatermasks") }
                     }
                 }
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
-        .shadow(color: Color.black.opacity(0.05), radius: 9, y: 3)   // v159 卡片离地半寸
     }
-    // v1.10.169 横卡列改走 recentPicks 混排(散件短视频+短剧整剧)
+    // v1.10.169 横卡列改走 recentPicks 混排(散件短视频+短剧整剧); v1.10.211 dir-1 描边盒化
     private var recentInRow: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("最近入库").font(.subheadline.weight(.semibold))
+            HgRailHead(title: "最近入库", right: "新在前")
             VStack(spacing: 10) {
                 ForEach(recentPicks) { item in
                     HStack(spacing: 12) {
@@ -288,14 +273,13 @@ struct ParseView: View {
                             Color.clear
                                 .frame(width: 58, height: 78)
                                 .overlay { Thumb(url: v.url) }
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                                .clipShape(Rectangle())
+                                .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(Naming.beautify(v.title)).font(.system(size: 13, weight: .semibold))
-                                    .lineLimit(1).foregroundStyle(.primary)   // v171 美容名
+                                Text(Naming.beautify(v.title)).font(HgFont.song(13)).bold()
+                                    .lineLimit(1).foregroundStyle(HgTok.ink)   // v171 美容名
                                 Text(Naming.fmtSize(v.size) + " · 入库 " + ParseView.dayStr(v.modDate))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(HgFont.mono(10)).foregroundStyle(HgTok.ink55)
                             }
                         case .drama(let d):
                             Color.clear
@@ -303,14 +287,13 @@ struct ParseView: View {
                                 .overlay {
                                     if let c = d.cover { Thumb(url: c) } else { Color(white: 0.15) }
                                 }
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                                .clipShape(Rectangle())
+                                .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(d.name).font(.system(size: 13, weight: .semibold))
-                                    .lineLimit(1).foregroundStyle(.primary)
+                                Text(d.name).font(HgFont.song(13)).bold()
+                                    .lineLimit(1).foregroundStyle(HgTok.ink)
                                 Text("共 \(d.eps) 集 · 已看 \(d.watch) 集 · 更新 " + ParseView.dayStr(d.date))
-                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    .font(HgFont.mono(10)).foregroundStyle(HgTok.ink55).lineLimit(1)
                             }
                         }
                         Spacer(minLength: 6)
@@ -321,16 +304,13 @@ struct ParseView: View {
                             }
                         } label: {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 13, weight: .bold)).foregroundStyle(HgAcc.c)
-                                .frame(width: 38, height: 38)
-                                .background(Circle().fill(HgAcc.c.opacity(0.14)))
+                                .font(.system(size: 12, weight: .bold)).foregroundStyle(HgTok.paper)
+                                .frame(width: 34, height: 34)
+                                .background(HgTok.cin)
                         }.buttonStyle(.plain)
                     }
                     .padding(10)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color(.secondarySystemGroupedBackground)))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                    .decoBox()
                 }
             }
         }
@@ -349,17 +329,21 @@ struct ParseView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {   // v1.10.167 C+A 混血: 仪表盘开场
-                    statsRow
-                    heroCard
+                VStack(alignment: .leading, spacing: 16) {   // v1.10.211 dir-1: 戏单版式=报头+链接行+状态条+接着看+最近入库+footline
+                    HgMasthead(title: "拾、接单", sub: "递链接 · 接今夜的戏")
+                    linkRow
+                    statusLine
                     if !keepWatching.isEmpty { recentStrip }   // v169 真接着看: 只列看过的
                     if !recentPicks.isEmpty { recentInRow }    // v169 最近入库: 短视频+短剧混排
+                    footLine
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
                 .padding(.bottom, 110)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(HgWatermark())                 // 空区印: 留白即构图(12% -4°)
+            .background(HgTok.paper)                   // 宣纸底
+            .toolbar(.hidden, for: .tabBar)            // v1.10.211: 原生栏隐藏, 自定义 ink 栏接管
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .keyboard) {

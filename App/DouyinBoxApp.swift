@@ -321,6 +321,10 @@ struct RootView: View {
         }
         .tint(HgTok.cin)            // v1.10.210 dir-1: 选中态朱砂(原生 tab 栏过渡; ink 底自定义栏在第二步)
         .background(HgTok.paper)    // 宣纸底(透明屏透出; 各屏系统底 ③ 起逐屏换 paper)
+        .safeAreaInset(edge: .bottom) {
+            // v1.10.211 dir-1 第二步: 自定义 ink 底 tab 栏(原生栏四根页全隐藏); 沉浸态让位
+            if !app.immersive { HgTabBar() }
+        }
         .fullScreenCover(item: $app.coverVideo) { v in
             // v1.10.107 剧里点进去也有弹幕: 视频文件所在文件夹即剧目录, 顺手加载弹幕.json
             InlinePlayer(video: v, dmDir: v.url.deletingLastPathComponent()).environmentObject(app)
