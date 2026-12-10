@@ -1066,15 +1066,16 @@ private struct TopRankCardBig: View {
                     Text("TOP" + String(rank))
                         .font(.system(size: 30, weight: .black, design: .rounded))
                     Text(card.title)
-                        .font(.system(size: 13, weight: .bold)).lineLimit(1)
+                        .font(HgFont.song(14)).bold().lineLimit(1)   // v1.10.216 dir-1 宋体
                     if !card.sub.isEmpty {
-                        Text(card.sub).font(.system(size: 11)).opacity(0.8).lineLimit(1)
+                        Text(card.sub).font(HgFont.mono(10)).opacity(0.85).lineLimit(1)
                     }
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 4).padding(.bottom, 12)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(Rectangle())   // v1.10.216 dir-1 直角+ink 描边
+            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
         .hgZoomSrc("top" + card.sid)
@@ -1104,16 +1105,16 @@ private struct CompactRankRow: View {
                                                    : Color(red: 0.8, green: 0.15, blue: 0.25),
                                         in: RoundedRectangle(cornerRadius: 3))
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .clipShape(Rectangle())   // v1.10.216 dir-1 直角+ink 描边
+                    .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(card.title)
-                        .font(.subheadline).foregroundStyle(.primary).lineLimit(1)
+                        .font(.subheadline).foregroundStyle(HgTok.ink).lineLimit(1)
                     HStack(spacing: 6) {
                         if !card.sub.isEmpty {
-                            Text(card.sub).foregroundStyle(Color(red: 0.95, green: 0.3, blue: 0.25))
+                            Text(card.sub).font(HgFont.mono(10)).foregroundStyle(HgTok.cin)
                         }
                     }
-                    .font(.caption)
                 }
                 Spacer(minLength: 0)
             }
@@ -1129,15 +1130,22 @@ private struct TheaterSearchTab: View {
     var body: some View {
         List {
             Section {
-                HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    // v1.10.216 dir-1: 描边盒搜索 + 墨绿圈朱砂柄放大镜
+                    ZStack {
+                        Circle().fill(HgTok.ink)
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(HgTok.cin)
+                    }
+                    .frame(width: 22, height: 22)
                     TextField("搜红果剧名 / 演员", text: $q)
                         .textFieldStyle(.plain)
                         .autocorrectionDisabled()
                         .onSubmit { vm.doSearch(q) }
                 }
                 .padding(10)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.gray.opacity(0.12)))
+                .decoBox()
                 .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
                 // v1.10.51 频道胶囊行(照 iDuanJu 搜索页"真人剧|漫剧|AI剧|影视"):
                 // 点频道=换搜索池, 结果立刻按所选频道重查; 短剧=默认即原行为
@@ -1300,16 +1308,13 @@ private struct Grid2Cards: View {
                                     RankBadge2(rank: rank0 + i).padding(6)
                                 }
                             }
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-                            }
+                            .clipShape(Rectangle())   // v1.10.216 dir-1 直角+ink 1.5 描边
+                            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
                         Text(s.title).font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary).lineLimit(2)
+                            .foregroundStyle(HgTok.ink).lineLimit(2)
                             .frame(height: 31, alignment: .top)   // v166 等高铁律
-                        Text(hgGridSub(s)).font(.system(size: 10))
-                            .foregroundStyle(.secondary).lineLimit(1)
+                        Text(hgGridSub(s)).font(HgFont.mono(9))
+                            .foregroundStyle(HgTok.ink55).lineLimit(1)
                     }
                 }
                 .buttonStyle(PressButtonStyle())   // v182 按压走系统链
@@ -1362,16 +1367,13 @@ struct Grid2Lite: View {
                                     RankBadge2(rank: c.rank).padding(6)
                                 }
                             }
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-                            }
+                            .clipShape(Rectangle())   // v1.10.216 dir-1 直角+ink 1.5 描边
+                            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
                         Text(c.title).font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.primary).lineLimit(2)
+                            .foregroundStyle(HgTok.ink).lineLimit(2)
                             .frame(height: 31, alignment: .top)   // v166 等高铁律
-                        Text(c.sub).font(.system(size: 10))
-                            .foregroundStyle(.secondary).lineLimit(1)
+                        Text(c.sub).font(HgFont.mono(9))
+                            .foregroundStyle(HgTok.ink55).lineLimit(1)
                     }
                 }
                 .buttonStyle(PressButtonStyle())   // v182 按压走系统链
@@ -1765,20 +1767,17 @@ struct GridRankCards: View {
                             .overlay(alignment: .topLeading) {
                                 RankBadge2(rank: it.position).padding(6)
                             }
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-                            }
+                            .clipShape(Rectangle())   // v1.10.216 dir-1 直角+ink 1.5 描边
+                            .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
                         Text(it.title)
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.primary).lineLimit(2)
+                            .foregroundStyle(HgTok.ink).lineLimit(2)
                             .frame(height: 29, alignment: .top)   // v166 等高铁律
                         let sub = (it.episodeCount > 0 ? "全" + String(it.episodeCount) + "集" : "") +
                                  (it.score.isEmpty ? "" : (it.episodeCount > 0 ? " · " : "") + it.score)
                         if !sub.isEmpty {
-                            Text(sub).font(.system(size: 9))
-                                .foregroundStyle(.secondary).lineLimit(1)
+                            Text(sub).font(HgFont.mono(9))
+                                .foregroundStyle(HgTok.ink55).lineLimit(1)
                         }
                     }
                 }

@@ -112,11 +112,15 @@ struct FeedReel: View {
             .ignoresSafeArea()
 
             if !pc.playing && loaded {
-                Image(systemName: "play.circle.fill")
-                    .font(.system(size: 58))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .shadow(radius: 6)
+                // v1.10.216 dir-1: 暂停徽标 = ink55 圆 + 白细环 + 纸色播符
+                ZStack {
+                    Circle().fill(HgTok.ink.opacity(0.55))
+                    Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(HgTok.paper)
+                }
+                .frame(width: 64, height: 64)
             }
 
             VStack {
@@ -225,40 +229,40 @@ struct FeedReel: View {
     // v1.10.168 feedTool 退休(工具条殉职)
     private var bottomBar: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // v1.10.168 四格已迁全屏播放器, 坊面回归纯净(用户点单)
+            // v1.10.216 dir-1 feedbar: 宋体纸色剧名 + 等宽集数行 + 金「观看全集›」+ 发丝进度
             Text(page.series.name)
-                .font(.title3).bold()
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.7), radius: 4)
+                .font(HgFont.song(18)).bold()
+                .foregroundStyle(HgTok.paper)
+                .shadow(color: HgTok.ink.opacity(0.8), radius: 0, x: 2, y: 2)
                 .lineLimit(2)
             if !metaLine.isEmpty {
                 Text(metaLine)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.75))
-                    .shadow(color: .black.opacity(0.7), radius: 3)
+                    .font(HgFont.mono(10))
+                    .foregroundStyle(HgTok.paper.opacity(0.75))
+                    .shadow(color: HgTok.ink.opacity(0.7), radius: 3)
                     .lineLimit(1)
             }
             HStack(spacing: 10) {
                 Text("第\(min(epIdx + 1, page.eps.count))集 · 全\(page.eps.count)集")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.9))
-                    .shadow(color: .black.opacity(0.7), radius: 3)
+                    .font(HgFont.mono(12))
+                    .foregroundStyle(HgTok.paper)
+                    .shadow(color: HgTok.ink.opacity(0.7), radius: 3)
                     .contentTransition(.numericText())   // v177 切集滚号
                     .animation(.spring(response: 0.35, dampingFraction: 0.8), value: epIdx)
                 Spacer()
                 if !metaDesc.isEmpty {
                     Button { showDesc = true } label: {
                         Text("简介")
-                            .font(.footnote).foregroundStyle(.white)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Capsule().fill(.black.opacity(0.4)))
+                            .font(.footnote).foregroundStyle(HgTok.paper)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(HgTok.ink.opacity(0.75))
                     }
                 }
                 Button { fill.toggle() } label: {
                     Text(fill ? "裁切" : "完整")
-                        .font(.footnote).foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Capsule().fill(.black.opacity(0.4)))
+                        .font(.footnote).foregroundStyle(HgTok.paper)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(HgTok.ink.opacity(0.75))
                 }
                 Button {
                     app.feedFullIdx = min(epIdx, page.eps.count - 1)
@@ -266,20 +270,21 @@ struct FeedReel: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "play.rectangle.fill").font(.caption)
-                        Text("观看全集 ›").font(.subheadline.bold())
+                        Text("观看全集 ›").font(HgFont.song(12)).bold()
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(Capsule().fill(Color(red: 0.15, green: 0.68, blue: 0.42)))
+                    .foregroundStyle(HgTok.gold)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(HgTok.ink.opacity(0.8))
                 }
             }
+            HgHair(frac: ProgressStore.frac(cur.id) ?? 0)   // v1.10.216 dir-1: 本集发丝进度(≥90% gold)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 74)   // tab 条已藏, 只让开底部小横条
         .background(
-            LinearGradient(colors: [.clear, .black.opacity(0.55)],
+            LinearGradient(colors: [.clear, HgTok.ink.opacity(0.78)],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: 200)
+                .frame(height: 220)
                 .frame(maxWidth: .infinity, alignment: .bottom)
                 .allowsHitTesting(false)
         )

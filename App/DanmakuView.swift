@@ -60,13 +60,15 @@ final class DanmakuEngineView: UIView {
         let text = it.x.count > 30 ? String(it.x.prefix(29)) + "…" : it.x
         lb.text = text
         lb.font = .systemFont(ofSize: 13, weight: .medium)
-        lb.textColor = .white
-        lb.backgroundColor = UIColor.black.withAlphaComponent(0.42)
-        lb.layer.cornerRadius = 11
-        lb.layer.masksToBounds = true
-        lb.lineBreakMode = .byTruncatingTail
-        let attrs: [NSAttributedString.Key: Any] = [.font: lb.font as Any]
-        let tw = (text as NSString).size(withAttributes: attrs).width
+        // v1.10.216 dir-1: 纸色字 + 墨绿描影(戏单语汇), 去黑胶囊底
+        lb.textColor = UIColor(red: 0xEF / 255.0, green: 0xE6 / 255.0, blue: 0xD0 / 255.0, alpha: 1)
+        let strokeAttrs: [NSAttributedString.Key: Any] = [
+            .font: lb.font as Any,
+            .strokeColor: UIColor(red: 0x1E / 255.0, green: 0x3A / 255.0, blue: 0x34 / 255.0, alpha: 0.85),
+            .strokeWidth: -3.0,
+        ]
+        lb.attributedText = NSAttributedString(string: text, attributes: strokeAttrs)
+        let tw = (text as NSString).size(withAttributes: [.font: lb.font as Any]).width
         let w = ceil(tw) + 20
         let travel = Double(bounds.width + w + 80) / Double(speed) * 1000.0
         // 占用制: 找最早空闲的道; 全忙则挑最快恢复的道排队(右缘等着, delay 后出发)
