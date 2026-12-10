@@ -94,6 +94,7 @@ struct HgWatermark: View {
 struct HgMasthead: View {
     let title: String
     let sub: String
+    var onGear: (() -> Void)? = nil   // v1.10.212: 导航栏退休, 设置齿轮搬报头行
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
@@ -111,6 +112,12 @@ struct HgMasthead: View {
                 }
                 .frame(width: 30, height: 30)
                 .rotationEffect(.degrees(-4))
+                if let onGear {
+                    Button(action: onGear) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 16)).foregroundStyle(HgTok.ink55)
+                    }
+                }
             }
             HStack(spacing: 0) {
                 Text(Self.dateLine)

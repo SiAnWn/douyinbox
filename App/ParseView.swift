@@ -225,6 +225,7 @@ struct ParseView: View {
                                 if let c = d.cover { Thumb(url: c) } else { Color(white: 0.15) }
                             }
                             .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1.5))
+                            .clipped()   // v1.10.212: 横版封面溢框遮名正主——旧横滑版有 .clipped, 改竖行时漏了
                         VStack(alignment: .leading, spacing: 4) {
                             Text(d.name).font(HgFont.song(13)).bold()
                                 .foregroundStyle(HgTok.ink).lineLimit(1)
@@ -330,7 +331,7 @@ struct ParseView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {   // v1.10.211 dir-1: 戏单版式=报头+链接行+状态条+接着看+最近入库+footline
-                    HgMasthead(title: "拾、接单", sub: "递链接 · 接今夜的戏")
+                    HgMasthead(title: "拾、接单", sub: "递链接 · 接今夜的戏", onGear: { showSettings = true })
                     linkRow
                     statusLine
                     if !keepWatching.isEmpty { recentStrip }   // v169 真接着看: 只列看过的
@@ -349,10 +350,8 @@ struct ParseView: View {
                 ToolbarItem(placement: .keyboard) {
                     HStack { Spacer(); Button("收起键盘") { linkFocused = false } }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
-                }
             }
+            .toolbar(.hidden, for: .navigationBar)   // v1.10.212: 齿轮搬报头, 导航栏退休(设计稿无导航栏, 报头即页头)
             .navigationTitle("")   // v159 大字退休: 拾图标自述页名, hero 顶到头
             .sheet(item: $result) { res in
                 QualitySheet(result: res,
