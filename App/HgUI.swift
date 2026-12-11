@@ -76,19 +76,7 @@ struct HgSeal: View {
 }
 
 // 空区 watermark: 淡朱砂「勾」方印(12% 不透明度、-4°)——留白即构图
-struct HgWatermark: View {
-    var char: String = "勾"
-    var body: some View {
-        ZStack {
-            Rectangle().strokeBorder(HgTok.cin, lineWidth: 3)
-            Text(char).font(HgFont.song(96)).bold().foregroundStyle(HgTok.cin)
-        }
-        .frame(width: 140, height: 140)
-        .rotationEffect(.degrees(-4))
-        .opacity(0.12)
-        .allowsHitTesting(false)
-    }
-}
+// v1.10.220: HgWatermark 搬去 HgTheme.swift(双 target 共享件, EmptyArt 引用)
 
 // 戏单报头: 题签(宋体朱砂+墨绿错影 2px) + 副口径 + ink 底 gold 宋体日期条 + 斜 -4° 朱砂印
 struct HgMasthead: View {

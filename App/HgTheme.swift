@@ -28,3 +28,19 @@ enum HgFont {
         .system(size: size, weight: weight, design: .monospaced)
     }
 }
+
+// v1.10.220 dir-1: 水印印搬进 HgTheme——Models.swift 双 target 共编(主 App+扩展),
+// HgUI.swift 不在扩展 target 源表, EmptyArt 引用 HgWatermark 必须住双 target 共享件。
+struct HgWatermark: View {
+    var char: String = "勾"
+    var body: some View {
+        ZStack {
+            Rectangle().strokeBorder(HgTok.cin, lineWidth: 3)
+            Text(char).font(HgFont.song(96)).bold().foregroundStyle(HgTok.cin)
+        }
+        .frame(width: 140, height: 140)
+        .rotationEffect(.degrees(-4))
+        .opacity(0.12)
+        .allowsHitTesting(false)
+    }
+}
