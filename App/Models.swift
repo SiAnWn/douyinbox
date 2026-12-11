@@ -403,25 +403,26 @@ struct EmptyArt<Actions: View>: View {
         self.icon = icon; self.title = title; self.hint = hint; self.actions = actions
     }
     var body: some View {
-        VStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [HgAcc.c.opacity(0.20), HgAcc.c.opacity(0.05)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 104, height: 104)
-                Circle()
-                    .strokeBorder(HgAcc.c.opacity(0.30), lineWidth: 1)
-                    .frame(width: 104, height: 104)
-                Image(systemName: icon)
-                    .font(.system(size: 40, weight: .medium))
-                    .foregroundStyle(HgAcc.c)
+        // v1.10.220 dir-1: 空态纸墨语汇 + 淡朱砂「勾」印水印(§3.4 空区), 全盒空页一处改全体生效
+        ZStack {
+            HgWatermark()
+            VStack(spacing: 16) {
+                ZStack {
+                    Circle().fill(HgTok.paper2)
+                        .frame(width: 104, height: 104)
+                    Circle().strokeBorder(HgTok.ink, lineWidth: 1.5)
+                        .frame(width: 104, height: 104)
+                    Image(systemName: icon)
+                        .font(.system(size: 40, weight: .medium))
+                        .foregroundStyle(HgTok.ink)
+                }
+                Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(HgTok.ink)
+                if !hint.isEmpty {
+                    Text(hint).font(.system(size: 13)).foregroundStyle(HgTok.ink55)
+                        .multilineTextAlignment(.center).lineSpacing(4)
+                }
+                actions()
             }
-            Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
-            if !hint.isEmpty {
-                Text(hint).font(.system(size: 13)).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center).lineSpacing(4)
-            }
-            actions()
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

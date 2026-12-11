@@ -12,10 +12,8 @@ struct BoxActivity: ActivityAttributes {
         var phase = "standby"   // standby | parsing | parsed | fail
         var title = ""
         var author = ""
-        var quality = ""
         var note = ""
         var link = ""
-        var pct = 0            // 下载中：小胶囊直接显示百分比
         var stamp = Date().timeIntervalSince1970
     }
     typealias State = ContentState   // 协议要求嵌套名必须为 ContentState，别名保旧写法
@@ -123,7 +121,6 @@ enum BoxIsland {
         guard let act = current() else { diag("finish: no activity"); return }
         var s = act.contentState
         s.phase = ok ? "parsed" : "fail"
-        s.pct = 0
         s.note = ok ? "✓" : String(note.prefix(60))
         s.stamp = Date().timeIntervalSince1970
         #if !ISLANDAPP
@@ -155,7 +152,6 @@ enum BoxIsland {
         if (s.phase == "down" || s.phase == "parsing"), let f = lastFinal {
             var n = s
             n.phase = f.ok ? "parsed" : "fail"
-            n.pct = 0
             n.note = f.note
             n.stamp = Date().timeIntervalSince1970
             lastFinal = nil
@@ -209,8 +205,8 @@ enum BoxIsland {
         ensureStandby()
         try? await Task.sleep(nanoseconds: 300_000_000)
         update {
-            $0.phase = "parsing"; $0.note = ""; $0.pct = 0
-            $0.title = ""; $0.author = ""; $0.quality = ""; $0.link = ""
+            $0.phase = "parsing"; $0.note = ""
+            $0.title = ""; $0.author = ""; $0.link = ""
         }
         // 扩展进程的默认值与 App 独立：没填 Key 就用免费内置引擎，绝不硬抛 Key 错
         let eng = EngineStore.current
@@ -224,7 +220,6 @@ enum BoxIsland {
                 $0.phase = "parsed"; $0.link = url
                 $0.title = String(r.title.prefix(40))
                 $0.author = String(r.author.prefix(16))
-                $0.quality = q?.label ?? "?"
                 var n = ""
                 if let s = q?.sizeBytes, s > 0 { n = Naming.fmtSize(s) }
                 if !r.images.isEmpty { n = "图文 \(r.images.count) 张" }
@@ -257,17 +252,6 @@ enum BoxIsland {
     }
 }
 
-// MARK: - 进度专用岛（第二个实时活动：多岛机型上以独立小圆气泡浮现，不被镜头遮挡）
-struct BoxProgressActivity: ActivityAttributes {
-    struct ContentState: Codable, Hashable {
-        var pct = 0            // 0-100
-        var title = ""
-        var done = false
-        var failed = false
-        var stamp = Date().timeIntervalSince1970
-    }
-    typealias State = ContentState
-}
 
 
 // MARK: - App Intents
@@ -308,8 +292,8 @@ struct IslandStandbyIntent: LiveActivityIntent {
     static var openAppWhenRunning = false
     func perform() async throws -> some IntentResult {
         BoxIsland.update {
-            $0.phase = "standby"; $0.note = ""; $0.pct = 0
-            $0.title = ""; $0.author = ""; $0.quality = ""; $0.link = ""
+            $0.phase = "standby"; $0.note = ""
+            $0.title = ""; $0.author = ""; $0.link = ""
         }
         return .result()
     }
