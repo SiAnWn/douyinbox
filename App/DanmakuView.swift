@@ -60,7 +60,7 @@ final class DanmakuEngineView: UIView {
         let text = it.x.count > 30 ? String(it.x.prefix(29)) + "…" : it.x
         lb.text = text
         lb.font = .systemFont(ofSize: 13, weight: .semibold)
-        // v1.10.222 可读性修(用户真机截图: 亮帧上纸色字发灰): 描边加粗 -6 + 满墨绿 + 黑阴一层隔杂底; 纸色字保留(戏单语汇)
+        // v1.10.223 描边改黑(用户真机否: 墨绿描边在深色片源等于没描, 粗描边还吃纸色笔画): 黑描 -5 亮暗帧通吃; 纸色字+黑阴保留(戏单字色不丢)
         lb.textColor = UIColor(red: 0xEF / 255.0, green: 0xE6 / 255.0, blue: 0xD0 / 255.0, alpha: 1)
         let sh = NSShadow()
         sh.shadowColor = UIColor.black.withAlphaComponent(0.55)
@@ -68,8 +68,8 @@ final class DanmakuEngineView: UIView {
         sh.shadowBlurRadius = 2
         let strokeAttrs: [NSAttributedString.Key: Any] = [
             .font: lb.font as Any,
-            .strokeColor: UIColor(red: 0x1E / 255.0, green: 0x3A / 255.0, blue: 0x34 / 255.0, alpha: 1),
-            .strokeWidth: -6.0,
+            .strokeColor: UIColor.black.withAlphaComponent(0.9),
+            .strokeWidth: -5.0,
             .shadow: sh,
         ]
         lb.attributedText = NSAttributedString(string: text, attributes: strokeAttrs)
