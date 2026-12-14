@@ -60,19 +60,17 @@ final class DanmakuEngineView: UIView {
         let text = it.x.count > 30 ? String(it.x.prefix(29)) + "…" : it.x
         lb.text = text
         lb.font = .systemFont(ofSize: 13, weight: .semibold)
-        // v1.10.224 用户拍板: 白字+黑描(亮暗通吃标准配), 纸色戏单味让位功能; 黑阴保留
+        // v1.10.225 用户拍板: 描边全撤(-5 粗描真机吃白笔画更糊), 白字+黑阴隔杂底即可
         lb.textColor = .white
         let sh = NSShadow()
         sh.shadowColor = UIColor.black.withAlphaComponent(0.55)
         sh.shadowOffset = CGSize(width: 0, height: 1.5)
         sh.shadowBlurRadius = 2
-        let strokeAttrs: [NSAttributedString.Key: Any] = [
+        let attrs: [NSAttributedString.Key: Any] = [
             .font: lb.font as Any,
-            .strokeColor: UIColor.black.withAlphaComponent(0.9),
-            .strokeWidth: -5.0,
             .shadow: sh,
         ]
-        lb.attributedText = NSAttributedString(string: text, attributes: strokeAttrs)
+        lb.attributedText = NSAttributedString(string: text, attributes: attrs)
         let tw = (text as NSString).size(withAttributes: [.font: lb.font as Any]).width
         let w = ceil(tw) + 20
         let travel = Double(bounds.width + w + 80) / Double(speed) * 1000.0
