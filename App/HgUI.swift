@@ -107,28 +107,7 @@ struct HgMasthead: View {
                     }
                 }
             }
-            HStack(spacing: 0) {
-                Text(Self.dateLine)
-                    .font(HgFont.song(11)).bold()
-                    .foregroundStyle(HgTok.gold)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(HgTok.ink)
         }
-    }
-    // 民国纪年 + 当月份牌别名(正月…腊月); 数字逐位转中文
-    static var dateLine: String {
-        let cal = Calendar.current
-        let y = cal.component(.year, from: Date()) - 1911
-        let m = min(12, max(1, cal.component(.month, from: Date())))
-        let map: [Character: Character] = ["0": "〇", "1": "一", "2": "二", "3": "三", "4": "四",
-                                          "5": "五", "6": "六", "7": "七", "8": "八", "9": "九"]
-        let cn = String(String(y).compactMap { map[$0] })
-        let alias = ["正月", "二月", "三月", "四月", "五月", "六月",
-                     "七月", "八月", "九月", "十月", "冬月", "腊月"]
-        return "民国\(cn)年 · \(alias[m - 1])印"
     }
 }
 
