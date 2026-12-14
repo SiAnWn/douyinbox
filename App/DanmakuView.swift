@@ -60,8 +60,8 @@ final class DanmakuEngineView: UIView {
         let text = it.x.count > 30 ? String(it.x.prefix(29)) + "…" : it.x
         lb.text = text
         lb.font = .systemFont(ofSize: 13, weight: .semibold)
-        // v1.10.223 描边改黑(用户真机否: 墨绿描边在深色片源等于没描, 粗描边还吃纸色笔画): 黑描 -5 亮暗帧通吃; 纸色字+黑阴保留(戏单字色不丢)
-        lb.textColor = UIColor(red: 0xEF / 255.0, green: 0xE6 / 255.0, blue: 0xD0 / 255.0, alpha: 1)
+        // v1.10.224 用户拍板: 白字+黑描(亮暗通吃标准配), 纸色戏单味让位功能; 黑阴保留
+        lb.textColor = .white
         let sh = NSShadow()
         sh.shadowColor = UIColor.black.withAlphaComponent(0.55)
         sh.shadowOffset = CGSize(width: 0, height: 1.5)
