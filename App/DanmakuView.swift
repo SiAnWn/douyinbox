@@ -65,7 +65,7 @@ final class DanmakuEngineView: UIView {
         let sh = NSShadow()
         sh.shadowColor = UIColor.black.withAlphaComponent(0.55)
         sh.shadowOffset = CGSize(width: 0, height: 1.5)
-        sh.shadowRadius = 2
+        sh.shadowBlurRadius = 2
         let strokeAttrs: [NSAttributedString.Key: Any] = [
             .font: lb.font as Any,
             .strokeColor: UIColor(red: 0x1E / 255.0, green: 0x3A / 255.0, blue: 0x34 / 255.0, alpha: 1),
