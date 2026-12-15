@@ -9,14 +9,14 @@ struct StashHubView: View {
     // v1.10.180 五段页签字面
     // v1.10.187 用户点单: 画廊回銮(图一直在Documents/画廊/一张没丢), 音频段谢幕
     // (提取音频功能保留, m4a 照生成存视频同目录, 只是 app 内不再列表展示, 文件App可见)
-    private let segNames = ["影", "剧", "画", "藏", "私"]
+    private let segNames = ["影", "剧", "画", "藏", "私", "网"]   // v1.10.226 「网」段=局域网直播入口
 
     var body: some View {
         // v1.10.104 摘掉自带 NavigationStack: 现在挂在场栈里(push 目的地), 防双层套娃
         VStack(spacing: 0) {
             // v1.10.214 dir-1 段签: ink 描边直角盒一排; 选中 = ink 底 + 纸色宋体字 + 1px gold 内边
             HStack(spacing: 6) {
-                ForEach(0..<5, id: \.self) { i in
+                ForEach(0..<6, id: \.self) { i in
                     Button {
                         withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { seg = i }
                     } label: {
@@ -48,6 +48,7 @@ struct StashHubView: View {
                 case 2: GalleryHomeView()   // v1.10.187 画廊段回銮(图叻所存图集在此见)
                 case 3: LibraryView(kind: 3)
                 case 4: PrivateView()
+                case 5: LanView()   // v1.10.226 局域网直播(PC 端 lan_server.py 配套)
                 default: LibraryView(kind: 0)
                 }
             }
