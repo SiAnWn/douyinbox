@@ -28,13 +28,29 @@ final class DlQueue: ObservableObject {
         var speed = ""
         var task: Task<Void, Never>?
         var runner: BatchRunner?   // v1.10.229 短剧进队: 骑 BatchRunner(内部 3 并发+碎料闸+续传)
+        var updated = Date()       // v1.10.231 看门狗用: 任何 upd 都刷新, 静止超阈判僵死
     }
 
     @Published private(set) var items: [Item] = []
     @Published private(set) var running = 0
     private weak var app: AppState?
+    private var watchdog: Task<Void, Never>?
 
     private let lanesMax = 3
+
+    // v1.10.231 全链路日志(铁律: 新功能必带钩子)
+    private func note(_ s: String) { HGTrail.note("dlq " + s) }
+
+    private func upd(_ id: UUID, _ body: (inout Item) -> Void) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        body(&items[i])
+        items[i].updated = Date()
+    }
+
+    // v1.10.231 终态横幅: 队列完/败岛通知报功, 不用盯面板
+    private func finishNote(_ id: UUID, _ text: String) {
+        BoxIsland.banner("勾栏 · 队列", text)
+    }
 
     var lanes: Int {
         let v = UserDefaults.standard.integer(forKey: "dlLanes")
@@ -45,6 +61,7 @@ final class DlQueue: ObservableObject {
         let l = link.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !l.isEmpty else { return }
         self.app = app
+        note("enqueue " + String(l.suffix(20)))
         items.append(Item(link: l, title: String(l.suffix(24))))
         pump()
     }
@@ -75,17 +92,47 @@ final class DlQueue: ObservableObject {
     }
 
     private func pump() {
+        // v1.10.231 自愈: 泳道数夹回真实非终态条目数(僵尸 job 不再占坑饿死新条目)
+        let live = items.filter { $0.state == .parsing || $0.state == .downloading }.count
+        if running > live { note("running clamp \(running)->\(live)"); running = live }
         while running < lanes {
             guard let i = items.firstIndex(where: { $0.state == .queued }) else { break }
             let id = items[i].id
             running += 1
+            note("lane start " + items[i].title)
             items[i].task = Task { await runItem(id: id) }
         }
+        startWatchdog()
     }
 
-    private func upd(_ id: UUID, _ body: (inout Item) -> Void) {
-        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
-        body(&items[i])
+    // v1.10.231 看门狗: 解析停摆 5min / 下载停摆 10min 判死放坑(用户真机"没开始"疑僵尸占坑案)
+    private func startWatchdog() {
+        guard watchdog == nil else { return }
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard let self else { return }
+                let now = Date()
+                for it in self.items {
+                    guard case .parsing = it.state else { continue }
+                    if now.timeIntervalSince(it.updated) > 300 {
+                        self.note("stall parsing " + it.title)
+                        self.upd(it.id) { $0.state = .failed("解析停摆") }
+                        self.finishNote(it.id, it.title + " 解析停摆")
+                    }
+                }
+                for it in self.items {
+                    guard case .downloading = it.state else { continue }
+                    if it.frac == 0, it.speed.isEmpty, now.timeIntervalSince(it.updated) > 600 {
+                        self.note("stall downloading " + it.title)
+                        it.runner?.cancel()
+                        self.upd(it.id) { $0.state = .failed("下载停摆") }
+                        self.finishNote(it.id, it.title + " 下载停摆")
+                    }
+                }
+                self.pump()
+            }
+        }
     }
 
     private func runItem(id: UUID) async {
@@ -95,6 +142,7 @@ final class DlQueue: ObservableObject {
         }
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         let link = items[i].link
+        note("job start " + String(link.suffix(20)))
         do {
             try Task.checkCancellation()
             upd(id) { $0.state = .parsing }
@@ -154,10 +202,16 @@ final class DlQueue: ObservableObject {
             }
             let rel = try await download(id: id, r: r, opt: opt, link: link)
             upd(id) { $0.state = .done(rel) }
+            note("done " + rel)
+            finishNote(id, (items.first(where: { $0.id == id })?.title ?? "") + " 已存 " + rel)
         } catch is CancellationError {
             upd(id) { $0.state = .canceled }
+            note("canceled")
         } catch {
-            upd(id) { $0.state = .failed(String(error.localizedDescription.prefix(60))) }
+            let msg = String(error.localizedDescription.prefix(60))
+            upd(id) { $0.state = .failed(msg) }
+            note("fail " + msg)
+            finishNote(id, (items.first(where: { $0.id == id })?.title ?? "") + " 失败 " + msg)
         }
     }
 
