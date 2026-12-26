@@ -246,7 +246,7 @@ struct ParseView: View {
                             }
                             Text(it.title).font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(HgTok.ink).lineLimit(1)
-                            if case .downloading = it.state {
+                            if case .downloading = it.state, it.frac > 0 {
                                 HgHair(frac: min(max(it.frac, 0), 1), height: 6)
                             }
                         }

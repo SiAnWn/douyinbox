@@ -27,6 +27,7 @@ final class DlQueue: ObservableObject {
         var frac: Double = 0
         var speed = ""
         var task: Task<Void, Never>?
+        var runner: BatchRunner?   // v1.10.229 短剧进队: 骑 BatchRunner(内部 3 并发+碎料闸+续传)
     }
 
     @Published private(set) var items: [Item] = []
@@ -53,6 +54,7 @@ final class DlQueue: ObservableObject {
         let st = items[i].state
         items[i].task?.cancel()
         items[i].task = nil
+        items[i].runner?.cancel()
         if st == .downloading || st == .parsing {
             items[i].state = .canceled
             running = max(0, running - 1)
@@ -97,8 +99,48 @@ final class DlQueue: ObservableObject {
             try Task.checkCancellation()
             upd(id) { $0.state = .parsing }
             let resolved = await MixAPI.resolve(link) ?? link
-            if MixAPI.mixID(from: resolved) != nil {
-                upd(id) { $0.state = .failed("合集命中：回拾页解析选整部/单集"); $0.title = String(resolved.suffix(24)) }
+            // v1.10.229 用户点单: 短剧(合集)进队 = 骑 BatchRunner 整批跑(碎料闸/续传/3 并发内部自治)
+            let mid = MixAPI.mixID(from: resolved)
+            if let mid {
+                guard let m = try? await MixAPI.fetch(mixID: mid), m.eps.count > 1 else {
+                    upd(id) { $0.state = .failed("合集拉取失败"); $0.title = String(resolved.suffix(24)) }
+                    return
+                }
+                let isWeb = EngineStore.current == .web
+                let useApi = !isWeb && !KeyStore.value(for: .svparse).isEmpty
+                let runner = BatchRunner()
+                upd(id) { $0.state = .downloading; $0.runner = runner; $0.title = String(m.name.prefix(24)) }
+                Task { @MainActor [weak self] in
+                    while runner.phase == .running {
+                        self?.upd(id) { it in
+                            guard it.state == .downloading else { return }
+                            let done = runner.got + runner.skipped + runner.failed + runner.junk
+                            it.speed = "第\(min(done + 1, runner.total))/\(runner.total)集 " + String(runner.current.suffix(10))
+                        }
+                        try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    }
+                }
+                await runner.start(mix: m, base: "红果短剧",
+                    useEngine: useApi, folderName: m.name,
+                    apiEngine: useApi ? .svparse : nil) { [weak self] in
+                    guard let self else { return }
+                    Task { @MainActor in
+                        self.upd(id) { it in
+                            it.runner = nil
+                            guard it.state == .downloading else { return }
+                            if it.state == .canceled { return }
+                            if runner.got > 0 {
+                                it.state = .done("已存 \(runner.got) 集" + (runner.junk > 0 ? " · 拒收\(runner.junk)" : ""))
+                            } else if runner.failed > 0 {
+                                it.state = .failed("批量失败 \(runner.failed) 集")
+                            } else {
+                                it.state = .done("无待下集")
+                            }
+                        }
+                        self.app?.refreshDramaSeries()
+                        self.app?.refresh()
+                    }
+                }
                 return
             }
             let r = Hongguo.isHongguo(link)
