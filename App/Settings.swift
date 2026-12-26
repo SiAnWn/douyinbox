@@ -29,6 +29,7 @@ struct SettingsView: View {
     @EnvironmentObject var app: AppState
     @State private var engine = EngineStore.current
     @State private var dyjxInput = ""
+    @State private var dlLanes = UserDefaults.standard.integer(forKey: "dlLanes") == 0 ? 2 : UserDefaults.standard.integer(forKey: "dlLanes")
     @State private var svInput = ""
     @State private var hgBusy = false
     @State private var hgMsg = ""
@@ -96,6 +97,13 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("工具") {
+                    Picker("下载队列泳道(并发)", selection: $dlLanes) {   // v1.10.228 网速好开大点
+                        Text("1 道").tag(1)
+                        Text("2 道").tag(2)
+                        Text("3 道").tag(3)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: dlLanes) { UserDefaults.standard.set($0, forKey: "dlLanes") }
                     NavigationLink {
                         BoxBrowserView()
                     } label: {

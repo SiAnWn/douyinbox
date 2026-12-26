@@ -6,6 +6,7 @@ struct ParseView: View {
     @EnvironmentObject var app: AppState
     @Environment(\.scenePhase) private var scenePhase
     @State private var input = ""
+    @ObservedObject private var queue = DlQueue.shared   // v1.10.228 下载队列
     // v1.10.192 防重记忆跨冷启动: 上次自动处理过的链接存进偏好, 重启app也不装失忆
     @State private var lastAutoClip = UserDefaults.standard.string(forKey: "lastAutoClipV1") ?? ""
     @State private var autoPickAfterParse = false   // 灵动岛“开始下载”：解析完直接下最优档
@@ -189,6 +190,16 @@ struct ParseView: View {
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(HgTok.cin)
             }.buttonStyle(.plain).disabled(busy)
+            Button {   // v1.10.228 排队: 链接进队列, 泳道自动跑(设置页调 1-3 道)
+                DlQueue.shared.enqueue(link: input, app: app)
+                input = ""
+            } label: {
+                Text("排队")
+                    .font(HgFont.song(13)).bold().foregroundStyle(HgTok.ink)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(HgTok.paper2)
+                    .overlay(Rectangle().strokeBorder(HgTok.ink, lineWidth: 1))
+            }.buttonStyle(.plain)
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .decoBox()
@@ -211,6 +222,54 @@ struct ParseView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+    // v1.10.228 下载队列面板: 状态签+发丝进度+逐条取消+清完成(空队时整块隐)
+    private var queueStrip: some View {
+        let q = queue
+        if !q.items.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    HgRailHead(title: "下载队列", right: "\(q.running)/\(q.lanes) 道 · \(q.items.count) 条")
+                    Spacer(minLength: 6)
+                    Button("清完成") { q.clearFinished() }
+                        .font(.system(size: 11)).foregroundStyle(HgTok.ink55)
+                }
+                ForEach(q.items) { it in
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack(spacing: 6) {
+                                Text(stateChip(it.state)).font(.system(size: 10)).foregroundStyle(HgTok.ink55)
+                                if !it.speed.isEmpty {
+                                    Text(it.speed).font(HgFont.mono(10)).foregroundStyle(HgTok.ink55)
+                                }
+                            }
+                            Text(it.title).font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(HgTok.ink).lineLimit(1)
+                            if case .downloading = it.state {
+                                HgHair(frac: min(max(it.frac, 0), 1), height: 6)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Button { queue.cancel(it.id) } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(HgTok.cin)
+                        }.buttonStyle(.plain)
+                    }
+                    .padding(10).decoBox()
+                }
+            }
+        }
+    }
+
+    private func stateChip(_ s: DlQueue.State) -> String {
+        switch s {
+        case .queued: return "排队中"
+        case .parsing: return "解析中"
+        case .downloading: return "下载中"
+        case .done(let rel): return "已存 " + rel
+        case .failed(let m): return "失败 " + m
+        case .canceled: return "已取消"
+        }
+    }
+
     // 中部: 接着看戏单行(v1.10.211 dir-1: 横滑改竖行; 描边盒 + 发丝进度 + 集数签)
     private var recentStrip: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -336,6 +395,7 @@ struct ParseView: View {
                     statusLine
                     if !keepWatching.isEmpty { recentStrip }   // v169 真接着看: 只列看过的
                     if !recentPicks.isEmpty { recentInRow }    // v169 最近入库: 短视频+短剧混排
+                    queueStrip                                 // v1.10.228 下载队列面板
                     footLine
                 }
                 .padding(.horizontal, 16)
