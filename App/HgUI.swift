@@ -16,9 +16,10 @@ extension View {
     func decoBox() -> some View { modifier(HgDecoBox()) }
 }
 
-// 发丝进度: 3px 轨 ink15 + cin 填充; ≥90% 改 gold(看完语义)
+// 发丝进度: 轨 ink15 + cin 填充; ≥90% 改 gold(看完语义); height 可调(拾页下载条加粗点单)
 struct HgHair: View {
     let frac: Double
+    var height: CGFloat = 3
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
@@ -27,7 +28,7 @@ struct HgHair: View {
                     .frame(width: max(0, min(frac, 1)) * geo.size.width)
             }
         }
-        .frame(height: 3)
+        .frame(height: height)
     }
 }
 

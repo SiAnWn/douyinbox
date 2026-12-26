@@ -14,6 +14,10 @@ struct ParseView: View {
     @State private var busy = false
     @State private var result: ParseResult?
     @State private var mix: MixData?
+    // v1.10.227 用户点单: 合集命中时选 整部/单集(岛流程仍自动整部)
+    @State private var pendingMix: MixData?
+    @State private var pendingLink = ""
+    @State private var showSeriesAsk = false
     @State private var progress = 0.0
     @State private var speedText = ""
     @State private var showProgress = false
@@ -200,7 +204,7 @@ struct ParseView: View {
                     .lineLimit(2)
             }
             if showProgress {
-                HgHair(frac: min(max(progress, 0), 1))
+                HgHair(frac: min(max(progress, 0), 1), height: 8)   // v1.10.227 用户点单: 下载进度条加粗
                 Text("\(Int(progress * 100))% · \(speedText)")
                     .font(HgFont.mono(10)).foregroundStyle(HgTok.ink55)
             }
@@ -364,6 +368,20 @@ struct ParseView: View {
             .fullScreenCover(item: $mix) { m in
                 BatchSheet(mix: m).environmentObject(app)
             }
+            .confirmationDialog("合集命中", isPresented: $showSeriesAsk, titleVisibility: .visible) {
+                if let m = pendingMix {
+                    Button("下载合集（全 \(m.eps.count) 集）") { mix = m }
+                }
+                Button("只下本集") {
+                    let l = pendingLink
+                    pendingMix = nil
+                    pendingLink = ""
+                    Task { await doParse(link: l, forceSingle: true) }
+                }
+                Button("先不下", role: .cancel) { pendingMix = nil; pendingLink = "" }
+            } message: {
+                Text("这条链接命中合集/短剧整部。整部批量下，还是只下当前这一集？")
+            }
             .onChange(of: app.islandPending) { v in
                 guard let l = v, !busy else { app.islandPending = nil; return }
                 app.islandPending = nil
@@ -509,7 +527,7 @@ struct ParseView: View {
 
 
     @MainActor
-    private func doParse(link: String) async {
+    private func doParse(link: String, forceSingle: Bool = false) async {
         parsedLink = link
         if engine.isIfphp && KeyStore.value(for: engine).isEmpty {
             status = "当前引擎需要 Key，请在 ⚙ 设置填写"
@@ -559,25 +577,40 @@ struct ParseView: View {
             }
             status = "识别链接类型…"
             let resolved = await MixAPI.resolve(link) ?? link
-            if let mixID = MixAPI.mixID(from: resolved) {
+            if let mixID = MixAPI.mixID(from: resolved), !forceSingle {
                 status = "是合集！拉剧集列表（免费）…"
-                mix = try await MixAPI.fetch(mixID: mixID)
-                status = "合集已就绪，开始批量"
-                if earlyReturn, let m = mix {
+                guard let m = try? await MixAPI.fetch(mixID: mixID) else {
+                    status = "合集拉取失败"; return
+                }
+                if earlyReturn {
+                    mix = m
+                    status = "合集已就绪，开始批量"
                     BoxIsland.banner("勾栏 · 合集已备好",
                                      "\(m.name.prefix(24)) 共\(m.eps.count)集，点通知回来选集下载")
+                } else {
+                    // v1.10.227 用户点单: 合集命中弹选择(整部批量/只下本集), 岛流程仍自动整部
+                    pendingMix = m
+                    pendingLink = link
+                    showSeriesAsk = true
+                    status = "合集命中，等你选整部还是单集"
                 }
                 return
             }
             // 抖音单集短剧分享 → 自动升级为剧集合集（红果剧经抖音官方分发，绕开红果匿名闸门）
-            if !Hongguo.isHongguo(link),
+            if !forceSingle, !Hongguo.isHongguo(link),
                let sid = await MixAPI.seriesID(for: resolved),
                let m = try? await MixAPI.fetch(mixID: sid), m.eps.count > 1 {
-                    mix = m
-                    status = "发现短剧！已升级全集（\(m.eps.count)集）"
                     if earlyReturn {
+                        mix = m
+                        status = "发现短剧！已升级全集（\(m.eps.count)集）"
                         BoxIsland.banner("勾栏 · 短剧合集已备好",
                                          "\(m.name.prefix(24)) 共\(m.eps.count)集，点通知回来选集下载")
+                    } else {
+                        // v1.10.227 用户点单: 单集分享命中短剧也弹选择, 只下本集走 forceSingle 单集路
+                        pendingMix = m
+                        pendingLink = link
+                        showSeriesAsk = true
+                        status = "短剧命中，等你选整部还是单集"
                     }
                     return
                 }
