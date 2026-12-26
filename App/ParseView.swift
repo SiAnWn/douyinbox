@@ -487,12 +487,18 @@ struct ParseView: View {
     }
 
     private func autoFillAndParse() {
-        guard !busy else { return }
         guard let url = clipURL() else { return }
         if url == lastAutoClip { return }   // 这条已经自动解析过，不再浪费配额
         lastAutoClip = url
         UserDefaults.standard.set(url, forKey: "lastAutoClipV1")   // v189治: 冷启动失忆致同一视频隔一分钟下两遍
         if app.selection != .pick { app.selection = .pick }   // 在别的页切回也直接跳到解析开干
+        if busy {
+            // v1.10.230 用户真机抱怨: 第二条链接复制后进 app 没反应(busy 闸静默 return)→ 自动填入+自动进队
+            input = url
+            status = "上一部还在跑：已自动填入并进队"
+            DlQueue.shared.enqueue(link: url, app: app)
+            return
+        }
         autoPickAfterParse = true           // 一键流：解析完自动下最高画质，随后自动回抖音
         input = url
         status = "已自动填入，正在解析（完成后自动下载）…"
@@ -500,7 +506,17 @@ struct ParseView: View {
     }
 
     private func pasteAndParse() async {
-        guard !busy else { return }
+        if busy {
+            // v1.10.230 忙时剪贴板钮: 填进+进队, 不再静默死
+            if let url = clipURL() {
+                input = url
+                status = "上一部还在跑：已填入并进队"
+                DlQueue.shared.enqueue(link: url, app: app)
+            } else {
+                status = "剪贴板里没有链接"
+            }
+            return
+        }
         if let url = clipURL() {
             input = url
             await doParse(link: url)
