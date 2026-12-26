@@ -224,16 +224,18 @@ struct ParseView: View {
     }
     // v1.10.228 下载队列面板: 状态签+发丝进度+逐条取消+清完成(空队时整块隐)
     private var queueStrip: some View {
-        let q = queue
-        if !q.items.isEmpty {
+        Group {
+            if queue.items.isEmpty {
+                EmptyView()
+            } else {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
-                    HgRailHead(title: "下载队列", right: "\(q.running)/\(q.lanes) 道 · \(q.items.count) 条")
+                    HgRailHead(title: "下载队列", right: "\(queue.running)/\(queue.lanes) 道 · \(queue.items.count) 条")
                     Spacer(minLength: 6)
-                    Button("清完成") { q.clearFinished() }
+                    Button("清完成") { queue.clearFinished() }
                         .font(.system(size: 11)).foregroundStyle(HgTok.ink55)
                 }
-                ForEach(q.items) { it in
+                ForEach(queue.items) { it in
                     HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {
@@ -255,6 +257,7 @@ struct ParseView: View {
                     }
                     .padding(10).decoBox()
                 }
+            }
             }
         }
     }

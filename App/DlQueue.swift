@@ -106,7 +106,7 @@ final class DlQueue: ObservableObject {
                 : try await ParseRouter.parse(link: resolved)
             upd(id) { $0.title = String(r.title.prefix(24)) }
             try Task.checkCancellation()
-            guard let opt = r.options.first(where: { !$0.url.scheme.hasPrefix("hg") }) else {
+            guard let opt = r.options.first(where: { !($0.url.scheme ?? "").hasPrefix("hg") }) else {
                 upd(id) { $0.state = .failed("红果档：回拾页面板选画质") }
                 return
             }
@@ -140,7 +140,7 @@ final class DlQueue: ObservableObject {
             }
             let sz = (try? FileManager.default.attributesOfItem(atPath: SavePaths.docs.appendingPathComponent(saved).path))?[.size] as? Int ?? 0
             guard sz >= 30_000 else {
-                try? FileManager.default.removeItem(at: SavePaths.docs.appendingPathComponent(saved).path)
+                try? FileManager.default.removeItem(at: SavePaths.docs.appendingPathComponent(saved))
                 throw GError.failed("产物过小(\(sz / 1024)KB)：流地址可能已过期")
             }
             // HLSSmart 写相对根; 队列落视频库
