@@ -69,6 +69,11 @@ struct BatchSheet: View {
                         .font(.footnote).foregroundStyle(.secondary)
                     Text("已下 \(runner.got) · 跳过 \(runner.skipped) · 碎料拒收 \(runner.junk) · 失败 \(runner.failed)")
                         .font(.footnote).foregroundStyle(.secondary)
+                    if runner.skipped > 0 {
+                        // v1.10.232 用户真机困惑"跳过3集是不是记录没清": 跳过=续传语义, 说人话
+                        Text("跳过 = 那几集文件还在盘上(续传不重下)；想重下先去文件 App 删对应文件")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
                     switch runner.phase {
                     case .ready:
                         Button("开始批量（补下缺失集）") {
